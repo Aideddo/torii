@@ -3,8 +3,7 @@
 
 using System.IO;
 using System.Linq;
-using ManagedBass;
-using osu.Framework.Audio.Callbacks;
+using osu.Framework.Audio;
 using osu.Game.Beatmaps;
 using osu.Game.Extensions;
 using osu.Game.Utils;
@@ -16,26 +15,16 @@ namespace osu.Game.Rulesets.Edit.Checks.Components
         public static bool HasAudioExtension(string filename) => SupportedExtensions.AUDIO_EXTENSIONS.Contains(Path.GetExtension(filename).ToLowerInvariant());
 
         /// <summary>
-        /// Gets the audio format (ChannelType) from a stream using BASS.
+        /// Gets the audio format (<see cref="AudioFormat"/>) from a stream using <c>torii_audio</c>.
         /// </summary>
         /// <param name="data">The audio file stream.</param>
-        /// <returns>The ChannelType of the audio, or <see cref="ChannelType.Unknown"/> if detection fails.</returns>
-        public static ChannelType GetAudioFormat(Stream data)
+        /// <returns>The <see cref="AudioFormat"/> of the audio, or <see cref="AudioFormat.Unknown"/> if detection fails.</returns>
+        public static AudioFormat GetAudioFormat(Stream data)
         {
             if (data.Length <= 0)
-                return ChannelType.Unknown;
+                return AudioFormat.Unknown;
 
-            using (var fileCallbacks = new FileCallbacks(new DataStreamFileProcedures(data)))
-            {
-                int decodeStream = Bass.CreateStream(StreamSystem.NoBuffer, BassFlags.Decode, fileCallbacks.Callbacks, fileCallbacks.Handle);
-                if (decodeStream == 0)
-                    return ChannelType.Unknown;
-
-                var audioInfo = Bass.ChannelGetInfo(decodeStream);
-                Bass.StreamFree(decodeStream);
-
-                return audioInfo.ChannelType;
-            }
+            return AudioInspector.GetFormat(data);
         }
 
         /// <summary>
@@ -43,14 +32,14 @@ namespace osu.Game.Rulesets.Edit.Checks.Components
         /// </summary>
         /// <param name="context">The beatmap verifier context.</param>
         /// <param name="filename">The filename to check.</param>
-        /// <returns>The ChannelType of the audio file, or <see cref="ChannelType.Unknown"/> if detection fails.</returns>
-        public static ChannelType GetAudioFormatFromFile(BeatmapVerifierContext context, string filename)
+        /// <returns>The <see cref="AudioFormat"/> of the audio file, or <see cref="AudioFormat.Unknown"/> if detection fails.</returns>
+        public static AudioFormat GetAudioFormatFromFile(BeatmapVerifierContext context, string filename)
         {
             var beatmapSet = context.CurrentDifficulty.Playable.BeatmapInfo.BeatmapSet;
             var audioFile = beatmapSet?.GetFile(filename);
 
             if (beatmapSet == null || audioFile == null)
-                return ChannelType.Unknown;
+                return AudioFormat.Unknown;
 
             using (Stream data = context.CurrentDifficulty.Working.GetStream(audioFile.File.GetStoragePath()))
                 return GetAudioFormat(data);
