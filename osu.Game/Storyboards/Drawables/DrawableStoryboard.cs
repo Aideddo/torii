@@ -55,6 +55,8 @@ namespace osu.Game.Storyboards.Drawables
 
         private DependencyContainer dependencies = null!;
 
+        private TextureStore textureStore = null!;
+
         private BindableNumber<double> health = null!;
         private readonly BindableBool passing = new BindableBool(true);
 
@@ -94,7 +96,7 @@ namespace osu.Game.Storyboards.Drawables
                 Clock = clock;
 
             dependencies.CacheAs(typeof(TextureStore),
-                new TextureStore(host.Renderer, host.CreateTextureLoaderStore(
+                textureStore = new TextureStore(host.Renderer, host.CreateTextureLoaderStore(
                     CreateResourceLookupStore()
                 ), false, scaleAdjust: 1));
 
@@ -139,6 +141,15 @@ namespace osu.Game.Storyboards.Drawables
         {
             foreach (var layer in Children)
                 layer.Enabled = passing.Value ? layer.Layer.VisibleWhenPassing : layer.Layer.VisibleWhenFailing;
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            base.Dispose(isDisposing);
+
+            // Dispose the storyboard's exclusive TextureStore at teardown instead of
+            // leaving storyboard textures on the managed heap until gen2 finalization.
+            textureStore?.Dispose();
         }
 
         public class StoryboardResourceLookupStore : IResourceStore<byte[]>
