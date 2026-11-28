@@ -77,7 +77,7 @@ namespace osu.Game.Overlays
         public IBindable<SettingsSection> CurrentSection = new Bindable<SettingsSection>();
 
         [Cached]
-        private OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Purple);
+        private OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Red);
 
         // Torii custom UI hue: re-tints the panel live when the user changes the hue.
         private System.IDisposable customUiHueBinding;
@@ -120,7 +120,7 @@ namespace osu.Game.Overlays
         private void load(OsuConfigManager config)
         {
             // Torii: pin the custom UI hue before the panel surfaces are built.
-            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Purple.GetHue(), CustomUiHueScope.SettingsPanel));
+            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.SettingsPanel));
 
             InternalChild = ContentContainer = new NonMaskedContent
             {
@@ -140,7 +140,7 @@ namespace osu.Game.Overlays
             // Subscribe BEFORE binding so the initial apply re-paints the panel with the
             // resolved hue, and re-tint live whenever the user changes the hue setting.
             colourProvider.ColoursChanged += updateTheme;
-            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Purple.GetHue(), CustomUiHueScope.SettingsPanel, api);
+            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.SettingsPanel, api);
 
             Add(new PopoverContainer
             {
@@ -249,7 +249,7 @@ namespace osu.Game.Overlays
         private void updateTheme()
         {
             if (panelBackground != null)
-                panelBackground.TintColour = colourProvider.Background4.Opacity(ThemeAware.GlassAlpha(0.8f)); // torii dark glass
+                panelBackground.TintColour = colourProvider.Background4.Opacity(OsuColour.IsGlassTheme ? ThemeAware.GlassAlpha(0.8f) : 0.72f); // torii glass/translucent panel
         }
 
         protected override void Dispose(bool isDisposing)

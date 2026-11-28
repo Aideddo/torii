@@ -49,7 +49,7 @@ namespace osu.Game.Overlays.Settings.Sections.Maintenance
         protected virtual DirectoryInfo InitialPath => null;
 
         [Cached]
-        private OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Purple);
+        private OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Red);
 
         [BackgroundDependencyLoader]
         private void load()

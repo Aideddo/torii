@@ -87,7 +87,7 @@ namespace osu.Game.Overlays
         [BackgroundDependencyLoader]
         private void load(OsuConfigManager config)
         {
-            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Purple.GetHue(), CustomUiHueScope.Overlays));
+            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays));
 
             X = WIDTH;
             Width = WIDTH;
@@ -145,7 +145,7 @@ namespace osu.Game.Overlays
             // BindFullScheme drives base + donator accent hue together;
             // background is now refreshed via BindThemeColour so we don't
             // duplicate the apply path.
-            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Purple.GetHue(), CustomUiHueScope.Overlays, api);
+            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays, api);
 
             if (background != null)
                 backgroundThemeBinding = background.BindThemeColour(colourProvider, (b, p) => b.TintColour = p.Background4.Opacity(ThemeAware.GlassAlpha(0.8f))); // torii dark glass

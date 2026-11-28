@@ -188,7 +188,7 @@ namespace osu.Game.Screens.Menu
                                                                         new Box
                                                                         {
                                                                             RelativeSizeAxes = Axes.Both,
-                                                                            Colour = ColourInfo.GradientVertical(Color4Extensions.FromHex(@"e0457f"), Color4Extensions.FromHex(@"7a1b8c")),
+                                                                            Colour = ColourInfo.GradientVertical(Color4Extensions.FromHex(@"e8524a"), Color4Extensions.FromHex(@"4b2e83")),
                                                                         },
                                                                         triangles = new TrianglesV2
                                                                         {
@@ -197,7 +197,7 @@ namespace osu.Game.Screens.Menu
                                                                             Thickness = 0.009f,
                                                                             ScaleAdjust = 3,
                                                                             SpawnRatio = 1.4f,
-                                                                            Colour = ColourInfo.GradientVertical(Color4Extensions.FromHex(@"e0457f"), Color4Extensions.FromHex(@"96238a")),
+                                                                            Colour = Color4.White.Opacity(0.28f),
                                                                             RelativeSizeAxes = Axes.Both,
                                                                         },
                                                                     }

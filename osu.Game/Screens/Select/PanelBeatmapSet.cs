@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -21,6 +22,7 @@ using osu.Game.Beatmaps.Drawables;
 using osu.Game.Collections;
 using osu.Game.Database;
 using osu.Game.Graphics;
+using osu.Game.Graphics.Backdrops;
 using osu.Game.Graphics.Carousel;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
@@ -40,7 +42,7 @@ namespace osu.Game.Screens.Select
 
         public Bindable<HashSet<BeatmapInfo>?> VisibleBeatmaps { get; } = new Bindable<HashSet<BeatmapInfo>?>();
 
-        private Box chevronBackground = null!;
+        private Drawable chevronBackground = null!;
         private PanelSetBackground setBackground = null!;
         private ScheduledDelegate? scheduledBackgroundRetrieval;
 
@@ -101,14 +103,13 @@ namespace osu.Game.Screens.Select
                     Icon = FontAwesome.Solid.ChevronRight,
                     Size = new Vector2(8),
                     X = 1f,
-                    Colour = colourProvider.Background5,
+                    Colour = Color4.White,
                 },
             };
 
-            Background = chevronBackground = new Box
+            Background = chevronBackground = new GlassBackdrop
             {
-                RelativeSizeAxes = Axes.Both,
-                Colour = Color4.White,
+                TintColour = colourProvider.Background2.Opacity(ThemeAware.GlassAlpha(0.75f)),
                 Alpha = 0f,
             };
 

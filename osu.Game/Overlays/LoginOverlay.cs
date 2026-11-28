@@ -48,7 +48,7 @@ namespace osu.Game.Overlays
         [BackgroundDependencyLoader]
         private void load(OsuConfigManager config)
         {
-            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Purple.GetHue(), CustomUiHueScope.Overlays));
+            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays));
 
             Children = new Drawable[]
             {
@@ -80,7 +80,7 @@ namespace osu.Game.Overlays
                 }
             };
 
-            customUiHueBinding = CustomUiHueHelper.BindHue(config, OverlayColourScheme.Purple.GetHue(), CustomUiHueScope.Overlays, hue =>
+            customUiHueBinding = CustomUiHueHelper.BindHue(config, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays, hue =>
             {
                 colourProvider.ChangeColourScheme(hue);
 

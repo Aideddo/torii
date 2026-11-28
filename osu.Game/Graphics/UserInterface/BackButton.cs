@@ -6,8 +6,11 @@ using osu.Framework.Allocation;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Game.Configuration;
 using osu.Game.Localisation;
+using osu.Game.Overlays;
 using osu.Game.Screens.Footer;
+using osuTK.Graphics;
 
 namespace osu.Game.Graphics.UserInterface
 {
@@ -17,6 +20,7 @@ namespace osu.Game.Graphics.UserInterface
         public Action? Action { get; init; }
 
         private readonly TwoLayerButton button;
+        private IDisposable? customUiHueBinding;
 
         public BackButton(ScreenFooter.BackReceptor? receptor = null)
         {
@@ -41,10 +45,24 @@ namespace osu.Game.Graphics.UserInterface
         }
 
         [BackgroundDependencyLoader]
-        private void load(OsuColour colours)
+        private void load(OsuConfigManager config)
         {
-            button.BackgroundColour = colours.Pink;
-            button.HoverColour = colours.PinkDark;
+            customUiHueBinding = CustomUiHueHelper.BindHue(config, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Menu, hue =>
+            {
+                button.BackgroundColour = Color4.FromHsl(new osuTK.Vector4(hue / 360f, 0.72f, 0.56f, 1f));
+                button.HoverColour = Color4.FromHsl(new osuTK.Vector4(hue / 360f, 0.72f, 0.44f, 1f));
+            });
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (isDisposing)
+            {
+                customUiHueBinding?.Dispose();
+                customUiHueBinding = null;
+            }
+
+            base.Dispose(isDisposing);
         }
 
         protected override void PopIn()

@@ -135,7 +135,7 @@ namespace osu.Game.Configuration
         {
             // UI/selection defaults
             SetDefault(OsuSetting.Ruleset, string.Empty);
-            SetDefault(OsuSetting.Skin, SkinInfo.ARGON_SKIN.ToString());
+            SetDefault(OsuSetting.Skin, SkinInfo.TRIANGLES_SKIN.ToString());
             SetDefault(OsuSetting.CycleSkinsThroughFavoritesOnly, false);
 
             SetDefault(OsuSetting.BeatmapDetailTab, BeatmapDetailTab.Local);
@@ -382,9 +382,9 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.CosmeticsHidden, false);
             SetDefault(OsuSetting.ToriiPointsBalance, 0);
             SetDefault(OsuSetting.ToriiPointsFeedCursor, 0);
-            SetDefault(OsuSetting.CustomUIHue, (float)osu.Game.Overlays.OverlayColourScheme.Purple.GetHue(), 0f, 359f, 1f);
+            SetDefault(OsuSetting.CustomUIHue, (float)osu.Game.Overlays.OverlayColourScheme.Red.GetHue(), 0f, 359f, 1f);
             SetDefault(OsuSetting.CustomUIHueEnabled, false);
-            SetDefault(OsuSetting.CustomUIHueApplyToMenu, false);
+            SetDefault(OsuSetting.CustomUIHueApplyToMenu, true);
             SetDefault(OsuSetting.CustomUIHueApplyToOverlays, true);
             SetDefault(OsuSetting.CustomUIHueApplyToSettingsPanel, true);
             SetDefault(OsuSetting.CustomUIAccentEnabled, false);

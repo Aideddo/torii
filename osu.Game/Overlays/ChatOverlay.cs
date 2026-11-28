@@ -76,7 +76,7 @@ namespace osu.Game.Overlays
         private IAPIProvider? api { get; set; }
 
         [Cached]
-        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Pink);
+        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Red);
         private IDisposable? customUiHueBinding;
         // torii DARK GLASS: GlassBackdrop en vez de Box plano para el fondo del chat.
         private GlassBackdrop background = null!;
@@ -109,7 +109,7 @@ namespace osu.Game.Overlays
         [BackgroundDependencyLoader]
         private void load()
         {
-            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Pink.GetHue(), CustomUiHueScope.Overlays));
+            colourProvider.ChangeColourScheme(CustomUiHueHelper.ResolveHue(config, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays));
 
             // Required for the pop in/out animation
             RelativePositionAxes = Axes.Both;
@@ -193,7 +193,7 @@ namespace osu.Game.Overlays
             // api passed so the donator-only accent re-evaluates on
             // login/logout — without it a stale supporter config in
             // osu.cfg would still apply for non-supporter users.
-            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Pink.GetHue(), CustomUiHueScope.Overlays, api);
+            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays, api);
 
             if (background != null)
                 backgroundThemeBinding = background.BindThemeColour(colourProvider, (b, p) => b.TintColour = p.Background4.Opacity(ThemeAware.GlassAlpha(0.8f))); // torii dark glass

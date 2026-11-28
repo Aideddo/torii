@@ -75,10 +75,10 @@ namespace osu.Game.Graphics.Backgrounds
         }
 
         [BackgroundDependencyLoader]
-        private void load(ShaderManager shaders, IRenderer renderer)
+        private void load(ShaderManager shaders, IRenderer renderer, TextureStore textures)
         {
-            shader = shaders.Load(VertexShaderDescriptor.TEXTURE_2, "TriangleBorder");
-            texture = renderer.WhitePixel;
+            shader = shaders.Load(VertexShaderDescriptor.TEXTURE_2, FragmentShaderDescriptor.TEXTURE);
+            texture = textures.Get(@"Menu/torii-cloud-outline", WrapMode.ClampToEdge, WrapMode.ClampToEdge) ?? renderer.WhitePixel;
         }
 
         protected override void LoadComplete()
@@ -130,7 +130,7 @@ namespace osu.Game.Graphics.Backgrounds
 
                 parts[i] = newParticle;
 
-                float bottomPos = parts[i].Position.Y + triangle_size * ScaleAdjust * equilateral_triangle_ratio / DrawHeight;
+                float bottomPos = parts[i].Position.Y + triangle_size * ScaleAdjust * 0.82f / DrawHeight;
                 if (bottomPos < 0)
                     parts.RemoveAt(i);
             }
@@ -165,7 +165,7 @@ namespace osu.Game.Graphics.Backgrounds
             // Limited by the maximum size of QuadVertexBuffer for safety.
             const int max_triangles = ushort.MaxValue / (IRenderer.VERTICES_PER_QUAD + 2);
 
-            AimCount = (int)Math.Clamp(DrawWidth * 0.02f * SpawnRatio, 1, max_triangles);
+            AimCount = (int)Math.Clamp(DrawWidth * 0.013f * SpawnRatio, 1, max_triangles);
 
             int currentCount = parts.Count;
 
@@ -186,8 +186,8 @@ namespace osu.Game.Graphics.Backgrounds
 
             if (randomY)
             {
-                // since triangles are drawn from the top - allow them to be positioned a bit above the screen
-                float maxOffset = triangle_size * ScaleAdjust * equilateral_triangle_ratio / DrawHeight;
+                // since clouds are drawn from the top - allow them to be positioned a bit above the screen
+                float maxOffset = triangle_size * ScaleAdjust * 0.82f / DrawHeight;
                 y = Interpolation.ValueAt(nextRandom(), -maxOffset, 1f, 0f, 1f);
             }
 
@@ -247,7 +247,7 @@ namespace osu.Game.Graphics.Backgrounds
                 size = Source.DrawSize;
                 thickness = Source.Thickness;
                 clampAxes = Source.ClampAxes;
-                triangleSize = new Vector2(1f, equilateral_triangle_ratio) * triangle_size * Source.ScaleAdjust;
+                triangleSize = new Vector2(1.45f, 0.82f) * triangle_size * Source.ScaleAdjust;
 
                 Quad triangleQuad = new Quad(
                     Vector2Extensions.Transform(Vector2.Zero, DrawInfo.Matrix),
@@ -262,8 +262,6 @@ namespace osu.Game.Graphics.Backgrounds
                 parts.AddRange(Source.parts);
             }
 
-            private IUniformBuffer<TriangleBorderData>? borderDataBuffer;
-
             protected override void Draw(IRenderer renderer)
             {
                 base.Draw(renderer);
@@ -271,15 +269,7 @@ namespace osu.Game.Graphics.Backgrounds
                 if (Source.AimCount == 0 || thickness == 0)
                     return;
 
-                borderDataBuffer ??= renderer.CreateUniformBuffer<TriangleBorderData>();
-                borderDataBuffer.Data = borderDataBuffer.Data with
-                {
-                    Thickness = thickness,
-                    TexelSize = texelSize
-                };
-
                 shader.Bind();
-                shader.BindUniformBlock(@"m_BorderData", borderDataBuffer);
 
                 Vector2 relativeSize = Vector2.Divide(triangleSize, size);
 
@@ -287,7 +277,7 @@ namespace osu.Game.Graphics.Backgrounds
                 {
                     Vector2 topLeft = particle.Position - new Vector2(relativeSize.X * 0.5f, 0f);
 
-                    Quad triangleQuad = getClampedQuad(clampAxes, topLeft, relativeSize);
+                    var triangleQuad = new Quad(topLeft.X, topLeft.Y, relativeSize.X, relativeSize.Y);
 
                     var drawQuad = new Quad(
                         Vector2Extensions.Transform(triangleQuad.TopLeft * size, DrawInfo.Matrix),
@@ -303,7 +293,7 @@ namespace osu.Game.Graphics.Backgrounds
                         triangleQuad.Height
                     ) / relativeSize;
 
-                    renderer.DrawQuad(texture, drawQuad, DrawColourInfo.Colour.Interpolate(triangleQuad), new RectangleF(0, 0, 1, 1), textureCoords: textureCoords);
+                    renderer.DrawQuad(texture, drawQuad, DrawColourInfo.Colour.Interpolate(triangleQuad));
                 }
 
                 shader.Unbind();
@@ -331,8 +321,6 @@ namespace osu.Game.Graphics.Backgrounds
             protected override void Dispose(bool isDisposing)
             {
                 base.Dispose(isDisposing);
-
-                borderDataBuffer?.Dispose();
             }
         }
 

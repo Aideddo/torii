@@ -17,7 +17,7 @@ namespace osu.Game.Overlays
         private readonly BindableBool loading = new BindableBool();
 
         public DashboardOverlay()
-            : base(OverlayColourScheme.Purple)
+            : base(OverlayColourScheme.Red)
         {
         }
 

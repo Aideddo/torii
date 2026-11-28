@@ -123,7 +123,7 @@ namespace osu.Game.Screens.Select
         // Purple makes the most sense to match the "gameplay" flow, but it's a bit too strong for the current design.
         // TODO: Colour scheme choice should probably be customisable by the user.
         [Cached]
-        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Blue);
+        private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Red);
 
         // torii DARK GLASS: fuente compartida del blur (frost) para los paneles del carousel (solo con glass).
         private PanelBackdrop? panelBackdrop;
@@ -259,7 +259,7 @@ namespace osu.Game.Screens.Select
             // footer accent strip, leaderboard score row highlights, the
             // beatmap status pill, etc. — without touching the chrome
             // hue used for the dark background panels.
-            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Blue.GetHue(), CustomUiHueScope.Menu, api);
+            customUiHueBinding = CustomUiHueHelper.BindFullScheme(config, colourProvider, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Menu, api);
 
             errorSample = audio.Samples.Get(@"UI/generic-error");
 

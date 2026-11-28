@@ -665,11 +665,12 @@ namespace osu.Game.Graphics
         public readonly Color4 PurpleDarkAlternative = fromHex(@"312436", @"222222", @"2d1438");
         public readonly Color4 PurpleDarker = fromHex(@"441188", @"111111", @"350a70");
 
-        public readonly Color4 PinkLighter = fromHex(@"ffddee", @"eeeeee", @"ffe0f5");
-        public readonly Color4 PinkLight = fromHex(@"ff99cc", @"dddddd", @"ff80d8");
-        public readonly Color4 Pink = fromHex(@"ff66aa", @"cccccc", @"ec3cc7");
-        public readonly Color4 PinkDark = fromHex(@"cc5288", @"aaaaaa", @"b8259f");
-        public readonly Color4 PinkDarker = fromHex(@"bb1177", @"888888", @"821573");
+        // torii: Bermellon / coral japones para reemplazar el rosa chicle de osu! en botones y acentos.
+        public readonly Color4 PinkLighter = fromHex(@"ffd8d4", @"eeeeee", @"ffe0f5");
+        public readonly Color4 PinkLight = fromHex(@"ff8f87", @"dddddd", @"ff80d8");
+        public readonly Color4 Pink = fromHex(@"e8524a", @"cccccc", @"ec3cc7");
+        public readonly Color4 PinkDark = fromHex(@"bf3c35", @"aaaaaa", @"b8259f");
+        public readonly Color4 PinkDarker = fromHex(@"992620", @"888888", @"821573");
 
         public readonly Color4 BlueLighter = fromHex(@"ddffff", @"f0f0f0", @"d9ddff");
         public readonly Color4 BlueLight = fromHex(@"99eeff", @"d0d0d0", @"92a4ff");
@@ -757,11 +758,11 @@ namespace osu.Game.Graphics
         // If the colour in question is supposed to always match the view in which it is displayed theme-wise, use `OverlayColourProvider`.
         // If the colour usage is special and in general differs from the surrounding view in choice of hue, use the `OsuColour` constants.
 
-        public readonly Color4 Pink0 = fromHex(@"ff99c7", @"e0e0e0");
-        public readonly Color4 Pink1 = fromHex(@"ff66ab", @"cccccc");
-        public readonly Color4 Pink2 = fromHex(@"eb4791", @"aaaaaa");
-        public readonly Color4 Pink3 = fromHex(@"cc3378", @"777777");
-        public readonly Color4 Pink4 = fromHex(@"6b2e49", @"444444");
+        public readonly Color4 Pink0 = fromHex(@"ff8f87", @"e0e0e0");
+        public readonly Color4 Pink1 = fromHex(@"e8524a", @"cccccc");
+        public readonly Color4 Pink2 = fromHex(@"d13f38", @"aaaaaa");
+        public readonly Color4 Pink3 = fromHex(@"b02e28", @"777777");
+        public readonly Color4 Pink4 = fromHex(@"5e2320", @"444444");
 
         public readonly Color4 Purple0 = fromHex(@"b299ff", @"d0d0d0");
         public readonly Color4 Purple1 = fromHex(@"8c66ff", @"b0b0b0");

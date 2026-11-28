@@ -128,6 +128,7 @@ namespace osu.Game.Skinning
                    .Assembly.GetTypes()
                    .Where(t => !t.IsInterface && !t.IsAbstract && t.IsPublic)
                    .Where(t => typeof(ISerialisableDrawable).IsAssignableFrom(t))
+                   .Where(t => !t.Name.StartsWith("Argon", StringComparison.Ordinal))
                    .Where(t => includeToriiExclusive || !typeof(IToriiSkinComponent).IsAssignableFrom(t))
                    .OrderBy(t => t.Name)
                    .ToArray();

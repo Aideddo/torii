@@ -10,6 +10,7 @@ using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Localisation;
 using osu.Framework.Platform;
+using osu.Framework.Screens;
 using osu.Game.Configuration;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
@@ -143,6 +144,12 @@ namespace osu.Game.Overlays.FirstRunSetup
         // cambiarlo por uno comun eso se perdio: la pantalla saliente sigue recibiendo input mientras se
         // desvanece, asi que dos clicks seguidos avanzaban DOS pasos y se salteaban una pantalla.
         private bool avanzando;
+
+        public override void OnEntering(ScreenTransitionEvent e)
+        {
+            base.OnEntering(e);
+            avanzando = false;
+        }
 
         private void advanceToNextStep()
         {

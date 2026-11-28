@@ -67,7 +67,7 @@ namespace osu.Game.Overlays
 
             // torii: sin esto la ventana del wizard se queda con su color fijo mientras el resto de la UI
             // se tine. Es el mismo enganche que ya usan el chat, las notificaciones y el panel de settings.
-            hueBinding = CustomUiHueHelper.BindFullScheme(config, ColourProvider, OverlayColourScheme.Pink.GetHue(), CustomUiHueScope.Overlays, api);
+            hueBinding = CustomUiHueHelper.BindFullScheme(config, ColourProvider, OverlayColourScheme.Red.GetHue(), CustomUiHueScope.Overlays, api);
 
             config.BindWith(OsuSetting.ShowFirstRunSetup, showFirstRunSetup);
             config.BindWith(OsuSetting.ShowToriiWelcome, showToriiWelcome);

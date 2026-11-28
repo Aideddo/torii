@@ -343,14 +343,15 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay.Intro
 
             if (Math.Abs(lastTickStdDev - stdDev) <= 0.075) return;
 
-            var tickChannel = tickSample!.GetChannel();
-            tickChannel.Frequency.Value = 1 + amplitude * 0.3f;
-            tickChannel.Volume.Value = 0.5 + amplitude * 0.5;
-            tickChannel.Play();
-
-            if (stdDev < 1)
+            if (tickSample?.GetChannel() is { } tickChannel)
             {
-                var tickFinalChannel = tickFinalSample!.GetChannel();
+                tickChannel.Frequency.Value = 1 + amplitude * 0.3f;
+                tickChannel.Volume.Value = 0.5 + amplitude * 0.5;
+                tickChannel.Play();
+            }
+
+            if (stdDev < 1 && tickFinalSample?.GetChannel() is { } tickFinalChannel)
+            {
                 tickFinalChannel.Frequency.Value = 1 + amplitude * 0.3f;
                 tickFinalChannel.Volume.Value = 0.1f + amplitude * 0.4f;
                 tickFinalChannel.Play();
