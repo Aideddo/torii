@@ -561,22 +561,9 @@ namespace osu.Game
                 LocalConfig.Save();
             }
 
-            if (!LocalConfig.Get<bool>(OsuSetting.ToriiStableOptInMigrated))
-            {
-                if (LocalConfig.Get<bool>(OsuSetting.ToriiLegacyFooterUseSkin))
-                    LocalConfig.SetValue(OsuSetting.ToriiLegacyFooterUseSkin, false);
-
-                LocalConfig.SetValue(OsuSetting.ToriiStableOptInMigrated, true);
-                LocalConfig.Save();
-            }
-
             // Torii: pin the cosmetic UI theme BEFORE OsuColour is constructed (its palette is
             // captured into the instance at build time). The dropdown prompts a restart on change.
             OsuColour.SetThemeFromConfig(LocalConfig.Get<UIThemeOption>(OsuSetting.UITheme));
-
-            // la fuente classic usa Inter; se aplica junto con el resto del tema al arrancar.
-            Screens.Select.LegacyFonts.UseClassicFont = ToriiStableUI.Fonts(LocalConfig);
-            Screens.Play.HUD.LegacyGameplayLeaderboard.UseInLegacySkins = ToriiStableUI.GameplayLeaderboard(LocalConfig);
 
             // Torii: Potato Mode read-once flag (heavy visuals check it at construction). Restart-gated.
             Performance.PotatoMode.SetFromConfig(LocalConfig.Get<bool>(OsuSetting.ToriiPotatoMode));

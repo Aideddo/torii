@@ -514,16 +514,8 @@ namespace osu.Game.Overlays.Toolbar
             }
         }
 
-        private readonly Bindable<bool> legacyMainMenuEnabled = new Bindable<bool>();
-        private readonly Bindable<bool> legacyGameplayScreensEnabled = new Bindable<bool>();
-        private readonly Bindable<bool> legacyResultsEnabled = new Bindable<bool>();
-
         internal void TrackScreenVisibility(OsuScreenStack stack, OsuConfigManager config)
         {
-            legacyGameplayScreensEnabled.Value = ToriiStableUI.GameplayScreens(config);
-            legacyResultsEnabled.Value = ToriiStableUI.Results(config);
-            legacyMainMenuEnabled.Value = ToriiStableUI.MainMenu(config);
-
             stack.ScreenPushed += (_, screen) => updateScreenVisibility(screen);
             stack.ScreenExited += (_, screen) => updateScreenVisibility(screen);
             updateScreenVisibility(stack.CurrentScreen);
@@ -531,13 +523,9 @@ namespace osu.Game.Overlays.Toolbar
 
         private void updateScreenVisibility(IScreen screen)
         {
-            // ScreenPushed may precede dependency loading. Do not infer presentation from child drawables
-            // which do not exist yet: doing so briefly shows the toolbar while the loader is loading.
-            bool legacyLoader = screen is osu.Game.Screens.Play.PlayerLoader
-                                && legacyGameplayScreensEnabled.Value;
-            bool legacyResults = screen is osu.Game.Screens.Ranking.ResultsScreen
-                                 && legacyResultsEnabled.Value;
-            bool legacyMenu = screen is osu.Game.Screens.Menu.MainMenu && legacyMainMenuEnabled.Value;
+            bool legacyLoader = false;
+            bool legacyResults = false;
+            bool legacyMenu = false;
             suppressedByScreen = legacyLoader || legacyResults || legacyMenu;
 
             if (screen is not IOsuScreen osuScreen)

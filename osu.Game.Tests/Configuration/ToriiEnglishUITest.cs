@@ -61,22 +61,6 @@ namespace osu.Game.Tests.Configuration
             Assert.That(credits, Does.Contain("ppy"));
         }
 
-        [Test]
-        public void TestClassicThemeRequirementIsExplicit()
-        {
-            using var dialog = new ClassicThemeRequiredDialog();
-            Assert.That(dialog.HeaderText.ToString(), Is.EqualTo("Torii Classic (Stable) required"));
-            Assert.That(dialog.BodyText.ToString(), Does.Contain("Enable Torii Classic (Stable)").And.Contain("restart"));
-        }
-
-        [Test]
-        public void TestStableRestartDialogIsEnglish()
-        {
-            using var dialog = new StableUIRestartDialog(null);
-            Assert.That(dialog.HeaderText.ToString(), Is.EqualTo("Restart to apply changes"));
-            Assert.That(dialog.BodyText.ToString(), Is.EqualTo("Your Torii Classic (Stable) settings have been saved. Restart the game to apply the new interface."));
-        }
-
         [TestCase(HttpStatusCode.Conflict, "You have already chosen your star rating for this season.")]
         [TestCase(HttpStatusCode.UnprocessableEntity, "Choose at least 4.50 stars based on your top plays.")]
         [TestCase(HttpStatusCode.Unauthorized, "Please sign in again to save your star rating.")]

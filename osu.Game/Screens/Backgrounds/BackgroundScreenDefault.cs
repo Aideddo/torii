@@ -50,7 +50,7 @@ namespace osu.Game.Screens.Backgrounds
             skin = skinManager.CurrentSkin.GetBoundCopy();
             source = config.GetBindable<BackgroundSource>(OsuSetting.MenuBackgroundSource);
             introSequence = config.GetBindable<IntroSequence>(OsuSetting.IntroSequence);
-            legacyMainMenu = new BindableBool(ToriiStableUI.MainMenu(config));
+            legacyMainMenu = new BindableBool(false);
 
             AddInternal(seasonalBackgroundLoader);
         }

@@ -110,13 +110,6 @@ namespace osu.Game.Screens.Select
         public float TopPadding { get; init; }
 
         private ModSelectOverlay modSelectOverlay = null!;
-        private LegacyModSelectOverlay legacyModSelectOverlay = null!;
-        private LegacyBeatmapOptionsOverlay legacyBeatmapOptions = null!;
-        private LegacyCollectionDialog legacyCollectionDialog = null!;
-        private IDisposable? legacyModSelectOverlayRegistration;
-        private IDisposable? legacyBeatmapOptionsRegistration;
-        private IDisposable? legacyCollectionDialogRegistration;
-        private bool useLegacyModSelect;
         private ModSpeedHotkeyHandler modSpeedHotkeyHandler = null!;
 
         // Blue is the most neutral choice, so I'm using that for now.
@@ -445,65 +438,10 @@ namespace osu.Game.Screens.Select
                 // texture + beatmap info). Scale by height on viewports at least 4:3, matching the legacy footer.
                 // Hidden by default; shown in legacy mode via updateLegacyChrome.
                 hudProxyHome = new Container { RelativeSizeAxes = Axes.Both },
-                legacyTopContainer = new DrawSizePreservingFillContainer
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    TargetDrawSize = new Vector2(1024, 768),
-                    Strategy = DrawSizePreservationStrategy.Minimum,
-                    Alpha = 0,
-                    Child = new LegacySongSelectTop
-                    {
-                        Anchor = Anchor.TopLeft,
-                        Origin = Anchor.TopLeft,
-                        RelativeSizeAxes = Axes.Both,
-                        FilterControl = FilterControl,
-                    },
-                },
-                // Torii: stable-style bottom-left ranking panel (Local Ranking dropdown + scores)
-                // for the legacy UI. Hidden by default.
-                legacyLeaderboardContainer = new DrawSizePreservingFillContainer
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    TargetDrawSize = new Vector2(1024, 768),
-                    Strategy = DrawSizePreservationStrategy.Minimum,
-                    Alpha = 0,
-                    // Context-menu container wraps (rather than sits inside) the leaderboard so the
-                    // right-click menu renders above everything and stays clickable regardless of the
-                    // leaderboard's input pass-through. ContextMenuContainer only captures right-clicks
-                    // on an IHasContextMenu target, so the carousel drag still falls through it.
-                    Child = new OsuContextMenuContainer
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Child = new LegacyLeaderboard
-                        {
-                            Anchor = Anchor.TopLeft,
-                            Origin = Anchor.TopLeft,
-                            RelativeSizeAxes = Axes.Both,
-                            // hoverear la leaderboard vuelve el carousel a la seleccion (como el modo normal).
-                            HoverScrollRequested = () => carousel.ScrollToSelection(),
-                        },
-                    },
-                },
-                // Active mods above the legacy footer. This does not depend on the skin.
-                legacyModsContainer = new DrawSizePreservingFillContainer
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    TargetDrawSize = new Vector2(1024, 768),
-                    Strategy = DrawSizePreservationStrategy.Minimum,
-                    Alpha = 0,
-                    Child = new LegacyModsList { RelativeSizeAxes = Axes.Both },
-                },
                 modSpeedHotkeyHandler = new ModSpeedHotkeyHandler()
             });
 
             LoadComponent(modSelectOverlay = CreateModSelectOverlay());
-            LoadComponent(legacyModSelectOverlay = new LegacyModSelectOverlay
-            {
-                RequestFullModSelection = () => modSelectOverlay.Show(),
-            });
-            LoadComponent(legacyBeatmapOptions = new LegacyBeatmapOptionsOverlay());
-            LoadComponent(legacyCollectionDialog = new LegacyCollectionDialog());
-            useLegacyModSelect = ToriiStableUI.Mods(config);
 
             configBackgroundBlur = config.GetBindable<bool>(OsuSetting.SongSelectBackgroundBlur);
             configBackgroundBlur.BindValueChanged(_ =>
@@ -516,18 +454,7 @@ namespace osu.Game.Screens.Select
 
             showConvertedBeatmaps = config.GetBindable<bool>(OsuSetting.ShowConvertedBeatmaps);
 
-            legacyUi = new BindableBool(ToriiStableUI.SongSelect(config));
-            legacyUi.BindValueChanged(e =>
-            {
-                // al PRENDER el stable estando ya en la pantalla, reconstruimos el chrome para que las
-                // texturas de skin se resuelvan frescas (sino quedan stale hasta salir y volver). el
-                // invoke inicial (,true) corre durante el load -todavia no somos current- asi que cae al
-                // else y solo hace el fade, como antes.
-                if (e.NewValue && this.IsCurrentScreen())
-                    rebuildLegacyChrome();
-                else
-                    updateLegacyChrome();
-            }, true);
+            legacyUi = new BindableBool(false);
 
             // Torii: when the user picks a grouping via the legacy tabs, collapse all groups after the
             // re-group so they see every group closed (stable's "group then Shift+Enter"), instead of
@@ -555,72 +482,10 @@ namespace osu.Game.Screens.Select
 
             FilterControl.FadeTo(legacy ? 0 : 1, 200, Easing.OutQuint);
             wedgesContainer.FadeTo(legacy ? 0 : 1, 200, Easing.OutQuint);
-            legacyTopContainer.FadeTo(legacy ? 1 : 0, 200, Easing.OutQuint);
-            legacyLeaderboardContainer.FadeTo(legacy ? 1 : 0, 200, Easing.OutQuint);
-            legacyModsContainer.FadeTo(legacy ? 1 : 0, 200, Easing.OutQuint);
         }
 
-        // torii: el skin cambio. solo reconstruimos si el stable esta activo y seguimos en pantalla
-        // (SourceChanged es un callback de manager de larga vida; no debe tocar una screen ya disposeada).
         private void onSkinChangedWhileLegacy()
         {
-            if (!legacyUi.Value || !this.IsCurrentScreen())
-                return;
-
-            // diferimos un frame: en este momento SourceChanged esta iterando SU lista de handlers, que
-            // incluye los de los componentes legacy actuales. si los disposeamos ya, esos handlers (que
-            // siguen en la lista capturada de esta emision) correrian sobre objetos disposeados. en el
-            // proximo frame la emision ya termino y reconstruimos seguro (Schedule se cancela al disposear).
-            Schedule(rebuildLegacyChrome);
-        }
-
-        /// <summary>
-        /// torii: reconstruye el chrome legacy como si entraramos de cero. el toggle solo hacia fade de
-        /// los contenedores creados una vez en load(), pero sus hijos resuelven las texturas de skin
-        /// one-shot en LoadComplete; al prender el stable mid-screen (o cambiar de skin) quedaban stale
-        /// hasta salir y volver al menu. reemplazamos el Child de cada contenedor (no el contenedor, asi
-        /// el z-order no cambia): el setter disposa el hijo viejo -corriendo su Dispose, que desuscribe
-        /// sus handlers de skin- y carga el nuevo contra el skin ACTUAL.
-        /// </summary>
-        private void rebuildLegacyChrome()
-        {
-            if (rebuildingLegacyChrome || !this.IsCurrentScreen())
-                return;
-
-            if (legacyTopContainer is not Container topContainer || legacyLeaderboardContainer is not Container leaderboardContainer)
-                return;
-
-            rebuildingLegacyChrome = true;
-
-            try
-            {
-                topContainer.Child = new LegacySongSelectTop
-                {
-                    Anchor = Anchor.TopLeft,
-                    Origin = Anchor.TopLeft,
-                    RelativeSizeAxes = Axes.Both,
-                    FilterControl = FilterControl,
-                };
-
-                leaderboardContainer.Child = new OsuContextMenuContainer
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Child = new LegacyLeaderboard
-                    {
-                        Anchor = Anchor.TopLeft,
-                        Origin = Anchor.TopLeft,
-                        RelativeSizeAxes = Axes.Both,
-                        HoverScrollRequested = () => carousel.ScrollToSelection(),
-                    },
-                };
-            }
-            finally
-            {
-                rebuildingLegacyChrome = false;
-            }
-
-            // Restore the visibility of the rebuilt containers.
-            updateLegacyChrome();
         }
 
         // Colour scheme for mod overlay is left as default (green) to match mods button.
@@ -688,30 +553,12 @@ namespace osu.Game.Screens.Select
             hudProxyHome.Add(hudProxy);
 
             modSelectOverlayRegistration = overlayManager?.RegisterBlockingOverlay(modSelectOverlay);
-            legacyModSelectOverlayRegistration = overlayManager?.RegisterBlockingOverlay(legacyModSelectOverlay);
-            legacyBeatmapOptionsRegistration = overlayManager?.RegisterBlockingOverlay(legacyBeatmapOptions);
-            legacyCollectionDialogRegistration = overlayManager?.RegisterBlockingOverlay(legacyCollectionDialog);
-            if (overlayManager == null)
-            {
-                AddInternal(legacyModSelectOverlay);
-                AddInternal(legacyBeatmapOptions);
-                AddInternal(legacyCollectionDialog);
-            }
 
             inputManager = GetContainingInputManager()!;
 
             FilterControl.CriteriaChanged += criteriaChanged;
 
             modSelectOverlay.State.BindValueChanged(v =>
-            {
-                if (!this.IsCurrentScreen())
-                    return;
-
-                if (ShowOsuLogo)
-                    logo?.FadeTo(v.NewValue == Visibility.Visible ? 0f : 1f, 200, Easing.OutQuint);
-            });
-
-            legacyModSelectOverlay.State.BindValueChanged(v =>
             {
                 if (!this.IsCurrentScreen())
                     return;
@@ -1054,10 +901,7 @@ namespace osu.Game.Screens.Select
                 return;
 
             bool inFront = legacyUi.Value
-                           && modSelectOverlay.State.Value != Visibility.Visible
-                           && legacyModSelectOverlay.State.Value != Visibility.Visible
-                           && legacyBeatmapOptions.State.Value != Visibility.Visible
-                           && legacyCollectionDialog.State.Value != Visibility.Visible;
+                           && modSelectOverlay.State.Value != Visibility.Visible;
 
             screenFrontLayer.Hold(hudProxy, inFront, hudProxyHome);
             screenFrontLayer.HoldLogoBelow.Value = false;
@@ -1079,10 +923,6 @@ namespace osu.Game.Screens.Select
             // required due to https://github.com/ppy/osu-framework/issues/3218
             modSelectOverlay.SelectedMods.Disabled = false;
             modSelectOverlay.SelectedMods.BindTo(Mods);
-            legacyModSelectOverlay.Beatmap.BindTo(Beatmap);
-            legacyModSelectOverlay.Ruleset.BindTo(Ruleset);
-            legacyModSelectOverlay.SelectedMods.Disabled = false;
-            legacyModSelectOverlay.SelectedMods.BindTo(Mods);
 
             carousel.VisuallyFocusSelected = false;
 
@@ -1105,57 +945,6 @@ namespace osu.Game.Screens.Select
             }
 
             Beatmap.BindValueChanged(updateVariousState, true);
-
-            // torii: re-aplicar el letterbox legacy al llegar (puede haber quedado limpio al irnos).
-            (game as OsuGame)?.SetLegacyScreenAspectLock(legacyUi.Value ? 1366f / 768f : null);
-
-            maybeShowToolbarHints();
-        }
-
-        /// <summary>
-        /// torii: popups glass de descubrimiento, cada uno una sola vez. (C) en la stable song select
-        /// recomienda el auto-hide de la toolbar; (B) a quien NO la usa, tras varias visitas, le ofrece
-        /// la stable. el caso (A) -uso frecuente de la toolbar- lo dispara OsuGame aparte. damos ~2s de
-        /// delay tras llegar asi el popup aparece con su animacion + sonido y no pisado por la transicion
-        /// de entrada; si nos fuimos antes, no sale (el Scheduler de la screen se cancela al disposear).
-        /// </summary>
-        private void maybeShowToolbarHints()
-        {
-            if (legacyUi.Value)
-            {
-                if (!gameConfig.Get<bool>(OsuSetting.ToriiStableDisclaimerSeen))
-                {
-                    Scheduler.AddDelayed(() =>
-                    {
-                        if (this.IsCurrentScreen())
-                            (game as OsuGame)?.ShowStableSongSelectDisclaimer();
-                    }, 1200);
-                }
-                else
-                {
-                    // (C) en la stable recomendamos el auto-hide para la mejor experiencia.
-                    Scheduler.AddDelayed(() =>
-                    {
-                        if (this.IsCurrentScreen())
-                            (game as OsuGame)?.ShowAutoHideHint(true);
-                    }, 2000);
-                }
-            }
-            else
-            {
-                // (B) contamos visitas a la song select normal; tras unas cuantas, ofrecemos la stable.
-                int views = gameConfig.Get<int>(OsuSetting.ToriiSongSelectViews) + 1;
-                gameConfig.SetValue(OsuSetting.ToriiSongSelectViews, views);
-
-                if (views >= 15)
-                {
-                    Scheduler.AddDelayed(() =>
-                    {
-                        if (this.IsCurrentScreen())
-                            (game as OsuGame)?.ShowStableSongSelectPromo();
-                    }, 2000);
-                }
-            }
         }
 
         private void updateVariousState(ValueChangedEvent<WorkingBeatmap> e)
@@ -1183,12 +972,6 @@ namespace osu.Game.Screens.Select
             modSelectOverlay.Ruleset.UnbindFrom(Ruleset);
             modSelectOverlay.Beatmap.UnbindFrom(Beatmap);
             modSelectOverlay.Hide();
-            legacyBeatmapOptions.Hide();
-            legacyCollectionDialog.Hide();
-            legacyModSelectOverlay.SelectedMods.UnbindFrom(Mods);
-            legacyModSelectOverlay.Ruleset.UnbindFrom(Ruleset);
-            legacyModSelectOverlay.Beatmap.UnbindFrom(Beatmap);
-            legacyModSelectOverlay.Hide();
 
             updateWedgeVisibility();
 
@@ -1541,10 +1324,6 @@ namespace osu.Game.Screens.Select
                         if (!carousel.PreviousRandom())
                             errorSample?.Play();
                         return true;
-
-                    case GlobalAction.ToggleBeatmapOptions:
-                        ToggleLegacyBeatmapOptions();
-                        return true;
                 }
             }
 
@@ -1812,11 +1591,7 @@ namespace osu.Game.Screens.Select
 
         public void ManageCollections()
         {
-            // Torii: legacy song select uses osu!stable's collection dialog, acting on the selected beatmap.
-            if (legacyUi.Value && this.IsCurrentScreen())
-                legacyCollectionDialog.ShowFor(Beatmap.Value.BeatmapInfo);
-            else
-                collectionsDialog?.Show();
+            collectionsDialog?.Show();
         }
 
         public void Delete(BeatmapSetInfo beatmapSet) => dialogOverlay?.Push(new BeatmapDeleteDialog(beatmapSet));
@@ -1864,38 +1639,16 @@ namespace osu.Game.Screens.Select
             legacyTopProxies?.Release(screenFrontLayer);
             base.Dispose(isDisposing);
             modSelectOverlayRegistration?.Dispose();
-            legacyModSelectOverlayRegistration?.Dispose();
-            legacyBeatmapOptionsRegistration?.Dispose();
-            legacyCollectionDialogRegistration?.Dispose();
-        }
-
-        public void ToggleLegacyBeatmapOptions()
-        {
-            if (legacyBeatmapOptions.State.Value == Visibility.Visible)
-                legacyBeatmapOptions.Hide();
-            else if (!Beatmap.IsDefault)
-                legacyBeatmapOptions.ShowFor(this, Beatmap.Value.BeatmapInfo);
         }
 
         public void ToggleModSelection()
         {
-            if (useLegacyModSelect)
-            {
-                modSelectOverlay.Hide();
-                legacyModSelectOverlay.ToggleVisibility();
-            }
-            else
-            {
-                legacyModSelectOverlay.Hide();
-                modSelectOverlay.ToggleVisibility();
-            }
+            modSelectOverlay.ToggleVisibility();
         }
 
         public void ResetAllMods()
         {
-            if (legacyModSelectOverlay.State.Value == Visibility.Visible)
-                legacyModSelectOverlay.ResetAllMods();
-            else if (modSelectOverlay.State.Value == Visibility.Visible)
+            if (modSelectOverlay.State.Value == Visibility.Visible)
                 modSelectOverlay.DeselectAll();
             else
                 Mods.Value = Array.Empty<Mod>();

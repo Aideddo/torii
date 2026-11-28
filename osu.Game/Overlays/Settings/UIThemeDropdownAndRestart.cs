@@ -47,7 +47,7 @@ namespace osu.Game.Overlays.Settings
     public partial class UIThemeDropdownAndRestart : CompositeDrawable
     {
         internal static UIThemeOption[] ThemeOrder => Enum.GetValues<UIThemeOption>()
-            .OrderBy(theme => theme == UIThemeOption.LiquidGlass ? 0 : theme == UIThemeOption.StableUI ? 1 : (int)theme + 2)
+            .OrderBy(theme => theme == UIThemeOption.LiquidGlass ? 0 : (int)theme + 1)
             .ToArray();
 
         // Resolved optionally because the test-scene host doesn't
@@ -91,7 +91,7 @@ namespace osu.Game.Overlays.Settings
                            + "Crimson (deep red), and Cerulean (deep cyan). For end-to-end skin "
                            + "matching (including gameplay), drop any classic-era .osk into your "
                            + "Skins folder and pick it from the skin dropdown above. Changing this "
-                           + "option requires a restart. Torii Classic includes configurable classic screens under Torii > Torii Classic.",
+                           + "option requires a restart.",
                 Current = themeBindable,
                 Keywords = new[] { @"theme", @"palette", @"grayscale", @"greyscale", @"monochrome", @"black", @"white", @"fsyori", @"chrome", @"ui", @"midnight", @"mauve", @"crimson", @"cerulean", @"purple", @"red", @"cyan", @"blue" },
             }.CreateDrawable(renderer ?? LazerSettingsRenderer.DEFAULT);
@@ -148,12 +148,6 @@ namespace osu.Game.Overlays.Settings
                     if (suppress || change.NewValue == change.OldValue)
                         return;
 
-                    if (change.NewValue == UIThemeOption.StableUI)
-                    {
-                        dialogOverlay?.Push(new StableUIRestartDialog(game));
-                        return;
-                    }
-
                     // Always route through the confirm dialog rather
                     // than attempting Velopack auto-restart. The
                     // auto-restart path (game.RestartAppWhenExited()
@@ -186,22 +180,6 @@ namespace osu.Game.Overlays.Settings
 
                 registered = true;
             }
-        }
-
-        public static void ApplyStableUI(OsuConfigManager config, OsuGame? game, IDialogOverlay? dialogs)
-        {
-            suppress = true;
-            try
-            {
-                config.SetValue(OsuSetting.UITheme, UIThemeOption.StableUI);
-                config.Save();
-            }
-            finally
-            {
-                suppress = false;
-            }
-
-            dialogs?.Push(new StableUIRestartDialog(game));
         }
     }
 }

@@ -199,7 +199,7 @@ namespace osu.Game.Screens.Select
             else
                 TopLevelContent.Children = layers;
 
-            legacySongSelect = new BindableBool(ToriiStableUI.SongSelect(config));
+            legacySongSelect = new BindableBool(false);
         }
 
         public partial class PulsatingBox : BeatSyncedContainer

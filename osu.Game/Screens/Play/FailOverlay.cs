@@ -24,15 +24,9 @@ namespace osu.Game.Screens.Play
 
         protected override bool IsFailScreen => true;
 
-        protected override Func<Task<ScoreInfo>>? LegacySaveReplay => SaveReplay;
-
         [BackgroundDependencyLoader]
         private void load()
         {
-            // stable's fail screen offers F1 to watch the replay instead.
-            if (LegacyMenu != null)
-                return;
-
             // from #10339 maybe this is a better visual effect
             FooterContent.Add(new Container
             {

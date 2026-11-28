@@ -94,9 +94,6 @@ namespace osu.Game.Skinning
                                     var hitError2 = container.OfType<HitErrorMeter>().LastOrDefault();
 
                                     leaderboard?.Position = new Vector2(40, 60);
-                                    var classicLeaderboard = container.OfType<LegacyGameplayLeaderboard>().FirstOrDefault();
-                                    if (classicLeaderboard != null)
-                                        classicLeaderboard.Position = new Vector2(0, LegacyGameplayLeaderboard.TopFor(containerLookup.Ruleset.ShortName));
 
                                     if (spectatorList != null)
                                     {
@@ -128,7 +125,7 @@ namespace osu.Game.Skinning
                                     RelativeSizeAxes = Axes.Both,
                                     Children = new Drawable[]
                                     {
-                                        LegacyGameplayLeaderboard.CreateDefault(),
+                                        new DrawableGameplayLeaderboard(),
                                         new SpectatorList(),
                                         new BarHitErrorMeter(),
                                         new BarHitErrorMeter(),

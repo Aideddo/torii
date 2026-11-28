@@ -122,7 +122,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
                                     new LegacyKeyCounterDisplay(),
                                     new SpectatorList(),
                                     new DrawableGameplayLeaderboard(),
-                                    new LegacyBarHitErrorMeter(),
+                                    new BarHitErrorMeter(),
                                 }
                             };
                     }

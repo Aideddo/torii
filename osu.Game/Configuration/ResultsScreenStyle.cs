@@ -13,8 +13,5 @@ namespace osu.Game.Configuration
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.V2ResultsStyle))]
         V2,
-
-        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.LegacyResultsStyle))]
-        Legacy,
     }
 }

@@ -103,9 +103,6 @@ namespace osu.Game.Configuration
         /// </summary>
         [Description("Midnight (Cerulean)")]
         MidnightCerulean,
-
-        [Description("Torii Classic")]
-        StableUI,
     }
 
     /// <summary>

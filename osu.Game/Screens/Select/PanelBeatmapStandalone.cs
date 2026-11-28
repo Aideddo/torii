@@ -114,7 +114,6 @@ namespace osu.Game.Screens.Select
         private OsuSpriteText legacyTitleText = null!;
         private OsuSpriteText legacyArtistText = null!;
         private OsuSpriteText legacyDifficultyText = null!;
-        private LegacyPanelThumbnail legacyThumbnail = null!;
         private Container legacyDetails = null!;
         private Container legacyMetadata = null!;
         private Container legacyDifficulty = null!;
@@ -171,13 +170,6 @@ namespace osu.Game.Screens.Select
                         {
                             RelativeSizeAxes = Axes.Both,
                             FillMode = FillMode.Stretch,
-                        },
-                        legacyThumbnail = new LegacyPanelThumbnail
-                        {
-                            Anchor = Anchor.CentreLeft,
-                            Origin = Anchor.CentreLeft,
-                            Position = new Vector2(legacy_thumbnail_x, legacy_thumbnail_y),
-                            Size = new Vector2(legacy_thumbnail_width, legacy_thumbnail_height),
                         },
                         legacyMetadata = new Container
                         {
@@ -332,7 +324,7 @@ namespace osu.Game.Screens.Select
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
             Position = new Vector2(legacy_text_inset, y),
-            Font = LegacyFonts.Get(size, weight),
+            Font = OsuFont.GetFont(size: size, weight: weight),
         };
 
         // the skin's star at 0.6 scale, ten in a row 18 units below the centre: dim additive copies at 0.35 behind, and the filled stars
@@ -434,7 +426,6 @@ namespace osu.Game.Screens.Select
             legacyDisplayedStars = -1;
             legacyThumbnailExpanded = null;
             legacyRankValid = false;
-            legacyThumbnail.Beatmap = IsLegacySongSelectAppearance ? beatmaps.GetWorkingBeatmap(beatmap) : null;
             legacyTitleText.Text = new RomanisableString(beatmapSet.Metadata.TitleUnicode, beatmapSet.Metadata.Title);
             legacyArtistText.Text = new RomanisableString(beatmapSet.Metadata.ArtistUnicode, beatmapSet.Metadata.Artist) + $" // {beatmap.Metadata.Author.Username}";
             legacyDifficultyText.Text = beatmap.DifficultyName;
@@ -469,7 +460,6 @@ namespace osu.Game.Screens.Select
             scheduledBackgroundRetrieval?.Cancel();
             scheduledBackgroundRetrieval = null;
             beatmapBackground.Beatmap = null;
-            legacyThumbnail.Beatmap = null;
             updateButton.BeatmapSet = null;
             localRank.Beatmap = null;
             starDifficultyBindable = null;
@@ -644,16 +634,7 @@ namespace osu.Game.Screens.Select
 
             legacyDetails.FadeTo(showDetails ? 1 : 0, duration);
 
-            // the thumbnail fades in afresh over a second when its set expands, and dims back to additive grey when it collapses.
-            if (legacyThumbnailExpanded != expanded)
-            {
-                if (expanded && legacyThumbnailExpanded != null && !instant)
-                    legacyThumbnail.FadeInFromZero(1000);
-
-                legacyThumbnailExpanded = expanded;
-                legacyThumbnail.Blending = expanded ? BlendingParameters.Inherit : BlendingParameters.Additive;
-                legacyThumbnail.FadeColour(expanded ? Color4.White : legacy_thumbnail_inactive, duration);
-            }
+            legacyThumbnailExpanded = expanded;
 
             foreach (var star in legacyStars)
                 star.Colour = textColour;

@@ -49,25 +49,6 @@ namespace osu.Game.Configuration
         public OsuConfigManager(Storage storage)
             : base(prepareMigratedStorage(storage))
         {
-            if (!Get<bool>(OsuSetting.ToriiStableV2Migrated))
-            {
-                // respetamos las combinaciones legacy que el usuario ya tenia.
-                if (Get<bool>(OsuSetting.ToriiLegacyFooterUseSkin)
-                    || Get<bool>(OsuSetting.ToriiStableResults)
-                    || Get<bool>(OsuSetting.ToriiLegacySongSelectFooter)
-                    || Get<bool>(OsuSetting.ToriiLegacyFont))
-                {
-                    SetValue(OsuSetting.ToriiStableUISongSelect, Get<bool>(OsuSetting.ToriiLegacyFooterUseSkin));
-                    SetValue(OsuSetting.ToriiStableUIResults, Get<bool>(OsuSetting.ToriiStableResults));
-                    SetValue(OsuSetting.ToriiStableUIFooter, Get<bool>(OsuSetting.ToriiLegacyFooterUseSkin) || Get<bool>(OsuSetting.ToriiLegacySongSelectFooter));
-                    SetValue(OsuSetting.ToriiStableUIFonts, Get<bool>(OsuSetting.ToriiLegacyFont));
-                    SetValue(OsuSetting.ToriiStableOptInMigrated, true);
-                }
-
-                SetValue(OsuSetting.ToriiStableV2Migrated, true);
-            }
-
-            ToriiStableUI.Capture(this);
         }
 
         /// <summary>
@@ -83,15 +64,34 @@ namespace osu.Game.Configuration
                 bool toriiExists = storage.Exists(TORII_CONFIG_FILENAME);
 
                 // Un perfil sin login tambien tiene preferencias validas.
-                if (toriiExists)
-                    return storage;
-
-                // copiamos desde game.ini si existe: el usuario conserva sesion + todas las settings.
-                if (storage.Exists(upstream_config_filename))
+                if (!toriiExists && storage.Exists(upstream_config_filename))
                 {
+                    // copiamos desde game.ini si existe: el usuario conserva sesion + todas las settings.
                     using (Stream src = storage.GetStream(upstream_config_filename, FileAccess.Read, FileMode.Open))
                     using (Stream dst = storage.CreateFileSafely(TORII_CONFIG_FILENAME))
                         src.CopyTo(dst);
+                }
+
+                // Torii: sanitize removed UITheme = StableUI before IniConfigManager parses enums,
+                // so existing users fall back smoothly to LiquidGlass without an Enum.Parse crash.
+                if (storage.Exists(TORII_CONFIG_FILENAME))
+                {
+                    string content;
+                    using (Stream stream = storage.GetStream(TORII_CONFIG_FILENAME, FileAccess.Read, FileMode.Open))
+                    using (var reader = new StreamReader(stream))
+                        content = reader.ReadToEnd();
+
+                    string updated = System.Text.RegularExpressions.Regex.Replace(
+                        content,
+                        @"(?m)^(\s*UITheme\s*=\s*)StableUI(\s*)$",
+                        "${1}LiquidGlass${2}");
+
+                    if (!string.Equals(content, updated, StringComparison.Ordinal))
+                    {
+                        using (Stream dst = storage.CreateFileSafely(TORII_CONFIG_FILENAME))
+                        using (var writer = new StreamWriter(dst))
+                            writer.Write(updated);
+                    }
                 }
                 // install nuevo sin archivos: nada que hacer, IniConfigManager crea torii.ini de defaults.
             }
@@ -169,20 +169,6 @@ namespace osu.Game.Configuration
 
             SetDefault(OsuSetting.SongSelectBackgroundBlur, false);
             SetDefault(OsuSetting.UseV2ResultsScreen, false);
-            SetDefault(OsuSetting.ToriiLegacyMainMenu, false);
-
-            SetDefault(OsuSetting.ToriiLegacyModSelect, false);
-
-            SetDefault(OsuSetting.ToriiLegacyOptions, false);
-            SetDefault(OsuSetting.ToriiLegacyFpsCounter, false);
-            SetDefault(OsuSetting.ToriiLegacyGameplayScreens, false);
-            SetDefault(OsuSetting.ToriiGameplayAspectRatio, LegacySongSelectAspectRatio.FollowWindow);
-            SetDefault(OsuSetting.ToriiLegacyGameplayLeaderboard, false);
-            SetDefault(OsuSetting.ToriiLegacyFooterUseSkin, false);
-            SetDefault(OsuSetting.ToriiLegacySongSelectAspectRatio, LegacySongSelectAspectRatio.FollowWindow);
-            SetDefault(OsuSetting.ToriiLegacySongSelectFooter, false);
-            SetDefault(OsuSetting.ToriiStableResults, false);
-            SetDefault(OsuSetting.ToriiLegacyFont, true);
             SetDefault(OsuSetting.UnslantedSongSelectUI, false);
 
             // Online settings
@@ -429,42 +415,14 @@ namespace osu.Game.Configuration
             // Outside VR: whether replays of VR plays open in the 3D scene view (see VRReplayScene).
             SetDefault(OsuSetting.VRReplaySceneView, true);
             SetDefault(OsuSetting.VRReplaySceneCamera, VRReplayCamera.FollowHead);
-            // torii: el stable song select es OPT-IN (se ofrece via el promo "try this!" tras varias
-            // visitas). arranca APAGADO. era true por error: caia en modo stable sin que el usuario lo
-            // pidiera y ademas tapaba el promo (el guard cortaba + el contador de visitas nunca subia).
-            SetDefault(OsuSetting.ToriiLegacyFooterUseSkin, false);
-            // migracion one-shot: a quien lo heredo prendido (cuando el default era true) lo apagamos 1 vez.
-            SetDefault(OsuSetting.ToriiStableOptInMigrated, false);
-            SetDefault(OsuSetting.ToriiLegacySongSelectFooter, false);
             // Torii: stamps PRIVADOS de version de difficulty ("osu:20260621,mania:..."). viven aca (torii.ini)
             // y no en la realm compartida a proposito: el stamp de la realm queda para el cliente oficial, y
             // asi cambiar de cliente no dispara recalcs cruzados de star rating. Applied = ultima version
             // torii recalculada; SeenRealm = ultimo stamp de la realm que vimos (para detectar wipes ajenos).
             SetDefault(OsuSetting.ToriiAppliedDifficultyVersions, string.Empty);
             SetDefault(OsuSetting.ToriiSeenRealmDifficultyVersions, string.Empty);
-            // Torii: results screen estilo stable (la vista de detalles pasa a ser el ranking
-            // panel de stable, y se abre sola despues de jugar un mapa). OPT-IN igual que el
-            // stable song select: arranca APAGADO asi el look default (glass) queda coherente.
-            SetDefault(OsuSetting.ToriiStableResults, false);
             SetDefault(OsuSetting.UseV2ResultsScreen, true);
             SetDefault(OsuSetting.ToriiResultsNoticeSeen, false);
-            SetDefault(OsuSetting.ToriiStableDisclaimerSeen, false);
-            // fuente alternativa de la UI classic: Inter.
-            SetDefault(OsuSetting.ToriiLegacyFont, false);
-            SetDefault(OsuSetting.ToriiStableModSelect, false);
-            SetDefault(OsuSetting.ToriiStableUISongSelect, true);
-            SetDefault(OsuSetting.ToriiStableUIResults, true);
-            SetDefault(OsuSetting.ToriiStableUIMods, true);
-            SetDefault(OsuSetting.ToriiStableUIFooter, true);
-            SetDefault(OsuSetting.ToriiStableUIFonts, true);
-            SetDefault(OsuSetting.ToriiStableV2Migrated, false);
-            SetDefault(OsuSetting.ToriiStableV2PromoShown, false);
-            SetDefault(OsuSetting.ToriiClassicThemePromoShown, false);
-            SetDefault(OsuSetting.ToriiStableUIMainMenu, true);
-            SetDefault(OsuSetting.ToriiStableUISettings, true);
-            SetDefault(OsuSetting.ToriiStableUIFpsCounter, true);
-            SetDefault(OsuSetting.ToriiStableUIGameplayScreens, true);
-            SetDefault(OsuSetting.ToriiStableUIGameplayLeaderboard, true);
 
             SetDefault(OsuSetting.ShowFirstRunSetup, true);
             // torii: el wizard propio de torii corre DESPUES del first-run (o despues del reinicio por
@@ -870,43 +828,14 @@ namespace osu.Game.Configuration
         VRSaveReplayExtras,
         VRPanelPlacement,
         VRHideBoundaryInPassthrough,
-        ToriiLegacyFooterUseSkin,
-        ToriiStableOptInMigrated,
         /// <summary>
         /// Uses the full-width results layout for solo scores.
         /// </summary>
         UseV2ResultsScreen,
-        ToriiLegacyMainMenu,
-        ToriiLegacyModSelect,
-
-        ToriiLegacyOptions,
-        ToriiLegacyFpsCounter,
-        ToriiLegacyGameplayScreens,
-        ToriiGameplayAspectRatio,
-        ToriiLegacyGameplayLeaderboard,
-        ToriiLegacySongSelectAspectRatio,
-        ToriiLegacySongSelectFooter,
-        ToriiStableResults,
         ToriiResultsNoticeSeen,
-        ToriiStableDisclaimerSeen,
-        ToriiLegacyFont,
-        ToriiStableModSelect,
-        ToriiStableUISongSelect,
-        ToriiStableUIResults,
-        ToriiStableUIMods,
-        ToriiStableUIFooter,
-        ToriiStableUIFonts,
-        ToriiStableV2Migrated,
-        ToriiStableV2PromoShown,
         ToriiDifficultyRecalcMode,
         ToriiAppliedDifficultyVersions,
         ToriiSeenRealmDifficultyVersions,
-        ToriiClassicThemePromoShown,
-        ToriiStableUIMainMenu,
-        ToriiStableUISettings,
-        ToriiStableUIFpsCounter,
-        ToriiStableUIGameplayScreens,
-        ToriiStableUIGameplayLeaderboard,
 
         UseCustomThemeMusic,
         ThemeMusicStartFromPreview,
