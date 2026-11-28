@@ -39,13 +39,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ShikkesoraSIM/torii-framework
-          ref: 4795c0baf99e259c02f2453f7d98420b2a8a0e5a
+          ref: 6a15f8790636b3f09842b4faa9b6c941429d0945
           path: torii-framework
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: ShikkesoraSIM/torii-hiding
-          ref: b3014d392c65f5184675cc143e0b92159e1ba85f
+          repository: ShikkesoraSIM/torii-assets
+          ref: b6e4cee3b17e4e61d1e2bdbbab5cb4e9c8e6d19c
           path: toriirefresh-resources
           persist-credentials: false
       - name: Build and validate every platform
