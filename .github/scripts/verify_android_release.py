@@ -27,9 +27,8 @@ def verify(apk, keystore, expected_code, expected_package='sh.shikkesora.torii')
     if not package or package[1] != expected_package or package[2] != expected_code:
         raise ValueError('Android package identity/version code mismatch')
     with zipfile.ZipFile(apk) as archive:
-        for name in ('libbass.so', 'libbassmix.so', 'libbass_fx.so'):
-            if b'libc.so.6' in archive.read('lib/arm64-v8a/' + name):
-                raise ValueError('Desktop glibc audio library shipped inside Android APK')
+        if b'libc.so.6' in archive.read('lib/arm64-v8a/libtorii_audio.so'):
+            raise ValueError('Desktop glibc audio library shipped inside Android APK')
     print('Original certificate, application ID, version code and bionic audio verified.')
 
 

@@ -5,8 +5,8 @@ import zipfile
 
 source, libraries, output = map(Path, sys.argv[1:])
 native = {p.name: p for p in libraries.glob('*.so')}
-if not {'libbass.so', 'libbassmix.so', 'libbass_fx.so'} <= native.keys():
-    raise ValueError('Missing bionic audio libraries')
+if 'libtorii_audio.so' not in native:
+    raise ValueError('Missing bionic audio library (libtorii_audio.so)')
 for name, path in native.items():
     header = path.read_bytes()[:64]
     if header[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<H', header, 18)[0] != 183:
