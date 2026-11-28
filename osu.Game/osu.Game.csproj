@@ -44,10 +44,9 @@
          in-game Hz dropdown can drive GameHost.ToriiInputAudioHz. -->
     <ProjectReference Include="..\..\torii-framework\osu.Framework\osu.Framework.csproj" Condition="Exists('..\..\torii-framework\osu.Framework\osu.Framework.csproj')" />
     <ProjectReference Include="..\..\toriirefresh-framework\osu.Framework\osu.Framework.csproj" Condition="!Exists('..\..\torii-framework\osu.Framework\osu.Framework.csproj')" />
-    <!-- Torii: local osu-resources checkout (clean ppy/osu-resources + bundled
-         legacy song-select panels songselect-top/bottom from stable, for the legacy UI).
-         Swapped from the NuGet package so the default classic skin ships those textures. -->
-    <ProjectReference Include="..\..\toriirefresh-resources\osu.Game.Resources\osu.Game.Resources.csproj" />
+    <!-- Torii: use local toriirefresh-resources checkout when present, otherwise restore Torii.Game.Resources from NuGet. -->
+    <ProjectReference Include="..\..\toriirefresh-resources\osu.Game.Resources\osu.Game.Resources.csproj" Condition="Exists('..\..\toriirefresh-resources\osu.Game.Resources\osu.Game.Resources.csproj')" />
+    <PackageReference Include="Torii.Game.Resources" Version="2026.1129.0" Condition="!Exists('..\..\toriirefresh-resources\osu.Game.Resources\osu.Game.Resources.csproj')" />
     <PackageReference Include="Sentry" Version="6.11.0" />
     <PackageReference Include="SharpCompress" Version="0.50.4" />
     <PackageReference Include="NUnit" Version="4.6.1" />
