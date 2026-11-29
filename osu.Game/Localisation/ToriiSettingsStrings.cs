@@ -31,6 +31,12 @@ namespace osu.Game.Localisation
 
         public static LocalisableString KeepPortable => new TranslatableString(getKey(@"keep_portable"), @"Start fresh");
 
+        public static LocalisableString StartFreshRecommended => new TranslatableString(getKey(@"start_fresh_recommended"), @"Start Fresh! (Recommended)");
+
+        public static LocalisableString StartFreshNotice => new TranslatableString(getKey(@"start_fresh_notice"), @"Recommended: Start Fresh! Give Torii its own clean data folder so it won't interfere or conflict with another client. You can drag and drop beatmaps or skins anytime, or import later in Settings.");
+
+        public static LocalisableString ExistingFolderWarningNotice => new TranslatableString(getKey(@"existing_folder_warning_notice"), @"Importing from another compatible client should normally work, though compatibility is not guaranteed and may occasionally cause issues. Starting fresh is strongly recommended.");
+
         public static LocalisableString ImportAnotherLazerFolder => new TranslatableString(getKey(@"import_another_lazer_folder"), @"Choose a different data folder");
 
         public static LocalisableString ChooseLazerFolderManually => new TranslatableString(getKey(@"choose_lazer_folder_manually"), @"Choose an existing data folder");

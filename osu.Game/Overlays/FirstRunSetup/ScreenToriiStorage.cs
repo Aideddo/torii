@@ -17,6 +17,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.IO;
 using osu.Game.Localisation;
+using osu.Game.Overlays.Settings;
 using osuTK;
 using FontAwesome = osu.Framework.Graphics.Sprites.FontAwesome;
 
@@ -47,8 +48,6 @@ namespace osu.Game.Overlays.FirstRunSetup
 
         [Resolved(canBeNull: true)]
         private FirstRunSetupOverlay? firstRunOverlay { get; set; }
-
-        private OsuTextFlowContainer helperText = null!;
 
         [BackgroundDependencyLoader]
         private void load()
@@ -89,41 +88,55 @@ namespace osu.Game.Overlays.FirstRunSetup
                     Spacing = new Vector2(12),
                     ChildrenEnumerable = intro,
                 },
+                createNotice(ToriiSettingsStrings.StartFreshNotice),
+                new RoundedButton
+                {
+                    RelativeSizeAxes = Axes.X,
+                    Height = 58,
+                    BackgroundColour = colours.Green3,
+                    Text = ToriiSettingsStrings.StartFreshRecommended,
+                    Action = stayFresh,
+                },
                 new FillFlowContainer
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
                     Direction = FillDirection.Vertical,
-                    Spacing = new Vector2(10),
+                    Spacing = new Vector2(8),
+                    Margin = new MarginPadding { Top = 4 },
                     Children = new Drawable[]
                     {
+                        createNotice(ToriiSettingsStrings.ExistingFolderWarningNotice, SettingsNote.Type.Warning),
                         new RoundedButton
                         {
                             RelativeSizeAxes = Axes.X,
-                            Height = 55,
+                            Height = 38,
+                            BackgroundColour = OverlayColourProvider.Background3,
                             Text = ToriiSettingsStrings.ChooseLazerFolderManually,
                             Action = showFolderPicker,
                         },
-                        new RoundedButton
-                        {
-                            RelativeSizeAxes = Axes.X,
-                            Height = 55,
-                            Text = ToriiSettingsStrings.KeepPortable,
-                            Action = stayFresh,
-                        },
                     }
+                },
+                new Container
+                {
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y,
+                    Margin = new MarginPadding { Bottom = 20 },
+                    Child = createNotice(ToriiSettingsStrings.ChangeLaterInSettings),
                 },
             };
 
-            content.Add(helperText = new OsuTextFlowContainer(cp => cp.Font = OsuFont.Default.With(size: 13))
-            {
-                Text = ToriiSettingsStrings.ChangeLaterInSettings,
-                RelativeSizeAxes = Axes.X,
-                AutoSizeAxes = Axes.Y,
-                Colour = OverlayColourProvider.Content2,
-            });
-
             Content.AddRange(content);
+        }
+
+        private static SettingsNote createNotice(LocalisableString text, SettingsNote.Type type = SettingsNote.Type.Informational)
+        {
+            return new SettingsNote
+            {
+                RelativeSizeAxes = Axes.X,
+                Margin = new MarginPadding { Top = -SettingsSection.ITEM_SPACING_V2 },
+                Current = { Value = new SettingsNote.Data(text, type) },
+            };
         }
 
         private void showFolderPicker()
