@@ -2,6 +2,8 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions;
@@ -33,6 +35,20 @@ namespace osu.Game.Overlays.BeatmapListing
         {
         }
 
+        [BackgroundDependencyLoader]
+        private void load(OsuConfigManager config)
+        {
+            // Torii: clear legacy Featured Artists filter preference once if still persisted.
+            if (config.Get<bool>(OsuSetting.BeatmapListingFeaturedArtistFilter))
+                config.SetValue(OsuSetting.BeatmapListingFeaturedArtistFilter, false);
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+            Current.Remove(SearchGeneral.FeaturedArtists);
+        }
+
         protected override MultipleSelectionFilter CreateMultipleSelectionFilter() => new GeneralFilter
         {
             Ruleset = { BindTarget = Ruleset }
@@ -41,6 +57,10 @@ namespace osu.Game.Overlays.BeatmapListing
         private partial class GeneralFilter : MultipleSelectionFilter
         {
             public readonly IBindable<RulesetInfo> Ruleset = new Bindable<RulesetInfo>();
+
+            // Torii: omit FeaturedArtists completely so the flow layout doesn't leave an empty gap.
+            protected override IEnumerable<SearchGeneral> GetValues() =>
+                base.GetValues().Where(v => v != SearchGeneral.FeaturedArtists);
 
             protected override MultipleSelectionFilterTabItem CreateTabItem(SearchGeneral value)
             {
@@ -51,9 +71,6 @@ namespace osu.Game.Overlays.BeatmapListing
                         {
                             Ruleset = { BindTarget = Ruleset }
                         };
-
-                    case SearchGeneral.FeaturedArtists:
-                        return new FeaturedArtistsTabItem();
 
                     case SearchGeneral.ToriiExclusive:
                         return new ToriiExclusiveTabItem();
@@ -129,7 +146,7 @@ namespace osu.Game.Overlays.BeatmapListing
             [Resolved]
             private OsuConfigManager config { get; set; } = null!;
 
-            public LocalisableString TooltipText => @"Maps uploaded here, which don't exist on the official server. Turn this off to leave them out of the listing.";
+            public LocalisableString TooltipText => @"Maps uploaded directly to Torii. Turn this off to hide them from the listing.";
 
             public ToriiExclusiveTabItem()
                 : base(SearchGeneral.ToriiExclusive)
@@ -155,7 +172,7 @@ namespace osu.Game.Overlays.BeatmapListing
             [Resolved]
             private OsuConfigManager config { get; set; } = null!;
 
-            public LocalisableString TooltipText => @"Maps generated with Mapperatorinator, from here or from the official server. Turn this off to leave them out of the listing.";
+            public LocalisableString TooltipText => @"Maps generated with Mapperatorinator. Turn this off to hide them from the listing.";
 
             public AiGeneratedTabItem()
                 : base(SearchGeneral.AiGenerated)
@@ -170,65 +187,6 @@ namespace osu.Game.Overlays.BeatmapListing
 
             protected override Color4 ColourNormal => colours.Blue1;
             protected override Color4 ColourActive => colours.Blue2;
-        }
-
-        private partial class FeaturedArtistsTabItem : MultipleSelectionFilterTabItem, IHasTooltip
-        {
-            public FeaturedArtistsTabItem()
-                : base(SearchGeneral.FeaturedArtists)
-            {
-                // Torii: hide ppy's Featured Artists filter tab.
-                Alpha = 0;
-                AlwaysPresent = false;
-            }
-
-            [Resolved]
-            private OsuColour colours { get; set; } = null!;
-
-            [Resolved]
-            private OsuConfigManager config { get; set; } = null!;
-
-            public LocalisableString TooltipText => default;
-
-            protected override void LoadComplete()
-            {
-                base.LoadComplete();
-
-                // Force off for existing users who had it persisted from upstream defaults.
-                config.SetValue(OsuSetting.BeatmapListingFeaturedArtistFilter, false);
-                Active.Value = false;
-                Enabled.Value = false;
-                Active.Disabled = true;
-            }
-
-            protected override Color4 ColourNormal => colours.Orange1;
-            protected override Color4 ColourActive => colours.Orange2;
-
-            protected override bool OnClick(ClickEvent e) => true;
-        }
-    }
-
-    internal partial class FeaturedArtistConfirmDialog : PopupDialog
-    {
-        public FeaturedArtistConfirmDialog(Action confirm)
-        {
-            HeaderText = BeatmapOverlayStrings.UserContentDisclaimerHeader;
-            BodyText = BeatmapOverlayStrings.UserContentDisclaimerDescription;
-
-            Icon = FontAwesome.Solid.ExclamationTriangle;
-
-            Buttons = new PopupDialogButton[]
-            {
-                new PopupDialogDangerousButton
-                {
-                    Text = BeatmapOverlayStrings.UserContentConfirmButtonText,
-                    Action = confirm
-                },
-                new PopupDialogCancelButton
-                {
-                    Text = WebCommonStrings.ButtonsCancel,
-                },
-            };
         }
     }
 }

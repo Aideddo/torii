@@ -93,7 +93,7 @@ namespace osu.Game.Online.API.Requests
             if (General?.Contains(SearchGeneral.AiGenerated) == false)
                 req.AddParameter("hide_ai", "true");
 
-            var general = General?.Where(g => g != SearchGeneral.ToriiExclusive && g != SearchGeneral.AiGenerated).ToArray();
+            var general = General?.Where(g => g != SearchGeneral.ToriiExclusive && g != SearchGeneral.AiGenerated && g != SearchGeneral.FeaturedArtists).ToArray();
 
             if (general?.Length > 0)
                 req.AddParameter("c", string.Join('.', general.Select(e => e.ToString().ToSnakeCase())));

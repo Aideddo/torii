@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ShikkesoraSIM/torii-framework
-          ref: 6a15f8790636b3f09842b4faa9b6c941429d0945
+          ref: e8541d7bc277095be459d1833e79989ba44f6a9b
           path: torii-framework
           persist-credentials: false
       - uses: actions/checkout@v4
