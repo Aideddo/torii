@@ -23,12 +23,14 @@ namespace osu.Game.Seasonal
 {
     public partial class IntroChristmas : IntroScreen
     {
-        // nekodex - circle the halls
-        public const string CHRISTMAS_BEATMAP_SET_HASH = "7e26183e72a496f672c3a21292e6b469fdecd084d31c259ea10a31df5b46cd77";
+        // Torii seasonal intro fallback (uses Torii Neon Lantern theme)
+        public const string CHRISTMAS_BEATMAP_SET_HASH = "e993d609f8c77c0a9ce7d787df764847e9c6227c0222be8360df7baa5557d3eb";
 
         protected override string BeatmapHash => CHRISTMAS_BEATMAP_SET_HASH;
 
-        protected override string BeatmapFile => "christmas2024.osz";
+        protected override string BeatmapFile => "torii_theme_b.osz";
+
+        protected override string? ExpectedToriiAudioFile => "torii_theme_b.ogg";
 
         private const double beat_length = 60000 / 172.0;
         private const double offset = 5924;

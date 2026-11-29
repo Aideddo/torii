@@ -60,14 +60,29 @@ namespace osu.Game.Localisation
         public static LocalisableString InterfaceVoices => new TranslatableString(getKey(@"interface_voices"), @"Interface voices");
 
         /// <summary>
-        /// "g0v0! music theme"
+        /// "Torii music theme"
         /// </summary>
-        public static LocalisableString OsuMusicTheme => new TranslatableString(getKey(@"osu_music_theme"), @"g0v0! music theme");
+        public static LocalisableString OsuMusicTheme => new TranslatableString(getKey(@"torii_music_theme"), @"Torii music theme");
 
         /// <summary>
         /// "Intro sequence"
         /// </summary>
         public static LocalisableString IntroSequence => new TranslatableString(getKey(@"intro_sequence"), @"Intro sequence");
+
+        /// <summary>
+        /// "Shrine Horizon"
+        /// </summary>
+        public static LocalisableString IntroShrineHorizon => new TranslatableString(getKey(@"intro_shrine_horizon"), @"Shrine Horizon");
+
+        /// <summary>
+        /// "Neon Lantern"
+        /// </summary>
+        public static LocalisableString IntroNeonLantern => new TranslatableString(getKey(@"intro_neon_lantern"), @"Neon Lantern");
+
+        /// <summary>
+        /// "Sakura Drift"
+        /// </summary>
+        public static LocalisableString IntroSakuraDrift => new TranslatableString(getKey(@"intro_sakura_drift"), @"Sakura Drift");
 
         /// <summary>
         /// "Random"
@@ -85,9 +100,9 @@ namespace osu.Game.Localisation
         public static LocalisableString SeasonalBackgrounds => new TranslatableString(getKey(@"seasonal_backgrounds"), @"Seasonal backgrounds");
 
         /// <summary>
-        /// "This setting requires an active supporter tag."
+        /// "This setting requires an active Torii supporter tag."
         /// </summary>
-        public static LocalisableString NotSupporterNote => new TranslatableString(getKey(@"not_supporter_note"), @"This setting requires an active supporter tag.");
+        public static LocalisableString NotSupporterNote => new TranslatableString(getKey(@"not_supporter_note"), @"This setting requires an active Torii supporter tag.");
 
         /// <summary>
         /// "Song Select"
@@ -295,9 +310,9 @@ namespace osu.Game.Localisation
         public static LocalisableString DefaultResultsStyle => new TranslatableString(getKey(@"default_results_style"), @"Default");
 
         /// <summary>
-        /// "Modern V2 (g0v0)"
+        /// "Modern V2"
         /// </summary>
-        public static LocalisableString V2ResultsStyle => new TranslatableString(getKey(@"v2_results_style"), @"Modern V2 (g0v0)");
+        public static LocalisableString V2ResultsStyle => new TranslatableString(getKey(@"v2_results_style"), @"Modern V2");
 
         /// <summary>
         /// "Torii Classic"

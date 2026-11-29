@@ -20,10 +20,10 @@ namespace osu.Game.Localisation
         public static LocalisableString UseCustomThemeMusic => new TranslatableString(getKey(@"use_custom_theme_music"), @"Use custom theme music");
 
         /// <summary>
-        /// "Plays the audio of the beatmap selected as theme music on startup instead of the g0v0! music theme."
+        /// "Plays the audio of the beatmap selected as theme music on startup instead of the Torii music theme."
         /// </summary>
         public static LocalisableString UseCustomThemeMusicDescription => new TranslatableString(getKey(@"use_custom_theme_music_description"),
-            @"Plays the audio of the beatmap selected as theme music on startup instead of the g0v0! music theme.");
+            @"Plays the audio of the beatmap selected as theme music on startup instead of the Torii music theme.");
 
         /// <summary>
         /// "Start theme music from preview point"

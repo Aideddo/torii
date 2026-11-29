@@ -49,6 +49,9 @@ namespace osu.Game.Screens
 
             switch (introSequence)
             {
+                case IntroSequence.NeonLantern:
+                    return new IntroLantern(createMainMenu);
+
                 case IntroSequence.Welcome:
                     return new IntroWelcome(createMainMenu);
 

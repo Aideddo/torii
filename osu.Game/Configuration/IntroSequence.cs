@@ -8,7 +8,13 @@ namespace osu.Game.Configuration
 {
     public enum IntroSequence
     {
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.IntroShrineHorizon))]
         Circles,
+
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.IntroNeonLantern))]
+        NeonLantern,
+
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.IntroSakuraDrift))]
         Welcome,
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.IntroRandom))]
