@@ -26,10 +26,69 @@ namespace osu.Desktop
     {
 #if DEBUG
         private const string base_game_name = @"torii-development";
+        private const string legacy_game_name = @"osu-development";
 #else
         private const string base_game_name = @"torii";
         private const string legacy_game_name = @"osu-torii";
 #endif
+
+        private static string? resolvedGameName;
+
+        private static string getAppDataRoot() =>
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        private static long getFileLength(string path)
+        {
+            try
+            {
+                return File.Exists(path) ? new FileInfo(path).Length : 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static bool hasLegacyUserData(string folder) =>
+            Directory.Exists(folder)
+            && (File.Exists(Path.Combine(folder, "storage.ini"))
+                || File.Exists(Path.Combine(folder, "client.realm"))
+                || File.Exists(Path.Combine(folder, "torii.ini"))
+                || File.Exists(Path.Combine(folder, "game.ini")));
+
+        /// <summary>
+        /// Keep existing users on their legacy storage directory (osu-torii / osu-development)
+        /// whenever it holds existing data and the renamed directory does not yet hold real user data,
+        /// avoiding risky cross-process Directory.Move calls during Velopack updates.
+        /// </summary>
+        private static string resolveEffectiveGameName()
+        {
+            if (resolvedGameName != null)
+                return resolvedGameName;
+
+            string root = getAppDataRoot();
+            string defaultFolder = Path.Combine(root, base_game_name);
+            string legacyFolder = Path.Combine(root, legacy_game_name);
+
+            if (hasLegacyUserData(legacyFolder))
+            {
+                if (!Directory.Exists(defaultFolder))
+                    return resolvedGameName = legacy_game_name;
+
+                bool defaultHasCustomStorage = File.Exists(Path.Combine(defaultFolder, "storage.ini"));
+                long defaultRealmBytes = getFileLength(Path.Combine(defaultFolder, "client.realm"));
+                long legacyRealmBytes = getFileLength(Path.Combine(legacyFolder, "client.realm"));
+
+                // Treat a newly created/empty 'torii' folder (or small initial realm) as unpopulated
+                // when 'osu-torii' has real user data, so users affected by v2026.1129.0 recover automatically.
+                if (!defaultHasCustomStorage && (defaultRealmBytes <= 512 * 1024 || legacyRealmBytes > defaultRealmBytes * 4))
+                    return resolvedGameName = legacy_game_name;
+            }
+
+            return resolvedGameName = base_game_name;
+        }
 
         /// <summary>
         /// Compute the path to the folder containing this install's storage,
@@ -40,28 +99,9 @@ namespace osu.Desktop
         /// Used by the pre-host SDL3 ini read to locate game.ini without
         /// spinning up the full game host.
         /// </summary>
-        private static string resolveDefaultStorageFolder()
+        private static string resolveDefaultStorageFolder(string? gameName = null)
         {
-            string defaultFolder;
-
-            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
-                defaultFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), base_game_name);
-            else
-                defaultFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), base_game_name);
-
-#if !DEBUG
-            string legacyFolder = Path.Combine(Path.GetDirectoryName(defaultFolder)!, legacy_game_name);
-            if (!Directory.Exists(defaultFolder) && Directory.Exists(legacyFolder))
-            {
-                try
-                {
-                    Directory.Move(legacyFolder, defaultFolder);
-                }
-                catch
-                {
-                }
-            }
-#endif
+            string defaultFolder = Path.Combine(getAppDataRoot(), gameName ?? resolveEffectiveGameName());
 
             string storageIni = Path.Combine(defaultFolder, "storage.ini");
             if (File.Exists(storageIni))
@@ -401,7 +441,8 @@ namespace osu.Desktop
                     Environment.SetEnvironmentVariable("SDL_THREAD_FORCE_REALTIME_TIME_CRITICAL", "0");
             }
 
-            string gameName = base_game_name;
+            string effectiveBaseGameName = resolveEffectiveGameName();
+            string gameName = effectiveBaseGameName;
             bool tournamentClient = false;
 
             // Torii: --vr presents through an OpenXR runtime (SteamVR; or e.g. Monado, which simulates a headset) instead of the window.
@@ -446,12 +487,12 @@ namespace osu.Desktop
                         if (!int.TryParse(val, out int clientID))
                             throw new ArgumentException("Provided client ID must be an integer.");
 
-                        gameName = $"{base_game_name}-{clientID}";
+                        gameName = $"{effectiveBaseGameName}-{clientID}";
                         break;
                 }
             }
 
-            string storageFolder = resolveDefaultStorageFolder();
+            string storageFolder = resolveDefaultStorageFolder(effectiveBaseGameName);
 
             FileStream? vulkanSessionMarker = beginVulkanSessionRecovery(storageFolder);
 
