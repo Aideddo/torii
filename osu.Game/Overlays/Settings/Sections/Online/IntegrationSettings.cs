@@ -25,6 +25,11 @@ namespace osu.Game.Overlays.Settings.Sections.Online
                     Caption = OnlineSettingsStrings.DiscordRichPresence,
                     Current = config.GetBindable<DiscordRichPresenceMode>(OsuSetting.DiscordRichPresence)
                 }),
+                CreateItem(new CheckboxEntry
+                {
+                    Caption = "Allow local analysis overlays (Windows)",
+                    Current = config.GetBindable<bool>(OsuSetting.ToriiLocalOverlayExport)
+                }),
             };
         }
     }

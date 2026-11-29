@@ -1579,6 +1579,8 @@ namespace osu.Game
             if (osu.Game.Online.Server.ToriiServerPulse.Enabled)
                 loadComponentSingleFile(new osu.Game.Online.Server.ToriiServerPulseProvider(), Add, true);
 
+            loadComponentSingleFile(new osu.Game.IPC.ToriiOverlayExport(), Add, true);
+
             // Torii: points-earned summary watcher. Hosts its own card layer; the
             // screen hooks below fire MarkPlayed()/OnMenu() at calm moments.
             loadComponentSingleFile(toriiPointsWatcher = new osu.Game.Overlays.Cosmetics.ToriiPointsWatcher(), topMostOverlayContent.Add, true);

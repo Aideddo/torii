@@ -190,6 +190,9 @@ namespace osu.Game.Screens.Play
 
         protected GameplayClockContainer GameplayClockContainer { get; private set; }
 
+        internal GameplayClockContainer? OverlayClock => GameplayClockContainer;
+        internal bool OverlayIsReplay => DrawableRuleset?.HasReplayLoaded.Value ?? false;
+
         public DimmableStoryboard DimmableStoryboard { get; private set; }
 
         /// <summary>
