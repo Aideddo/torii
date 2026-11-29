@@ -45,11 +45,17 @@ namespace osu.Game.Screens
         /// <summary>
         /// Removes <paramref name="drawable"/> if a disposed screen left it here. Disposal may run off the update thread, so this is scheduled.
         /// </summary>
-        public void Release(Drawable drawable) => Schedule(() =>
+        public void Release(Drawable? drawable)
         {
-            if (drawable.Parent == this)
-                Remove(drawable, false);
-        });
+            if (drawable == null)
+                return;
+
+            Schedule(() =>
+            {
+                if (drawable.Parent == this)
+                    Remove(drawable, false);
+            });
+        }
 
         /// <summary>
         /// Draws a set of a component's parts in this layer, each at its own depth (lower is in front). A proxy hides its original, so the
@@ -77,6 +83,9 @@ namespace osu.Game.Screens
 
                 for (int i = 0; i < parts.Length; i++)
                 {
+                    if (parts[i].original == null)
+                        continue;
+
                     var proxy = parts[i].original.CreateProxy();
                     proxy.Depth = parts[i].depth;
                     layer.Add(proxies[i] = proxy);
@@ -92,7 +101,10 @@ namespace osu.Game.Screens
                     return;
 
                 foreach (var proxy in proxies)
-                    layer.Release(proxy);
+                {
+                    if (proxy != null)
+                        layer.Release(proxy);
+                }
             }
         }
 

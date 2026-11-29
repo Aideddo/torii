@@ -171,8 +171,6 @@ namespace osu.Game.Screens.Select
         [Resolved(CanBeNull = true)]
         private ScreenFrontLayer? screenFrontLayer { get; set; }
 
-        private ScreenFrontLayer.ProxySet? legacyTopProxies;
-
         private GridContainer mainGridContainer = null!;
 
         private NoResultsPlaceholder noResultsPlaceholder = null!;
@@ -545,9 +543,6 @@ namespace osu.Game.Screens.Select
             // viejas quedan cacheadas). el delegate apunta a este screen (no a un local) asi no lo barre el GC.
             skinSource.SourceChanged += onSkinChangedWhileLegacy;
 
-            // the legacy top bar and beatmap details draw above the legacy mode menu, as stable's spriteManagerHigh does over its spriteManagerLow.
-            legacyTopProxies = new ScreenFrontLayer.ProxySet((legacyTopContainer, ScreenFrontLayer.Depths.SONG_SELECT_TOP));
-
             hudProxy = skinnableContent.CreateProxy();
             hudProxy.Depth = ScreenFrontLayer.Depths.HUD;
             hudProxyHome.Add(hudProxy);
@@ -573,7 +568,6 @@ namespace osu.Game.Screens.Select
             base.Update();
 
             updateHudLayer();
-            legacyTopProxies?.Update(screenFrontLayer);
 
             detailsArea.Height = wedgesContainer.ChildSize.Y - titleWedge.LayoutSize.Y - 4;
 
@@ -1636,7 +1630,6 @@ namespace osu.Game.Screens.Select
             customUiHueBinding?.Dispose();
             if (hudProxy != null)
                 screenFrontLayer?.Release(hudProxy);
-            legacyTopProxies?.Release(screenFrontLayer);
             base.Dispose(isDisposing);
             modSelectOverlayRegistration?.Dispose();
         }
