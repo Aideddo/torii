@@ -1,6 +1,7 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System.Collections.Generic;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.LocalisationExtensions;
@@ -8,6 +9,8 @@ using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Input.Events;
+using osu.Game.Graphics;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserEffects;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Online;
@@ -15,6 +18,7 @@ using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays.Profile.Header.Components;
 using osu.Game.Resources.Localisation.Web;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mods;
 using osuTK;
 
 namespace osu.Game.Users
@@ -30,7 +34,10 @@ namespace osu.Game.Users
 
         private GlobalRankDisplay globalRankDisplay = null!;
         private ProfileValueDisplay countryRankDisplay = null!;
+        private OsuSpriteText modeLabel = null!;
         private LoadingLayer loadingLayer = null!;
+
+        private readonly IBindable<IReadOnlyList<Mod>> selectedMods = new Bindable<IReadOnlyList<Mod>>();
 
         public UserRankPanel(APIUser user)
             : base(user)
@@ -40,9 +47,12 @@ namespace osu.Game.Users
         }
 
         [BackgroundDependencyLoader]
-        private void load()
+        private void load(IBindable<IReadOnlyList<Mod>>? mods)
         {
             BorderColour = ColourProvider?.Light1 ?? Colours.GreyVioletLighter;
+
+            if (mods != null)
+                selectedMods.BindTo(mods);
         }
 
         [Resolved]
@@ -58,20 +68,28 @@ namespace osu.Game.Users
             if (statisticsProvider != null)
                 statisticsProvider.StatisticsUpdated += onStatisticsUpdated;
 
-            ruleset.BindValueChanged(_ => updateDisplay(), true);
+            ruleset.BindValueChanged(_ => updateDisplay());
+            selectedMods.BindValueChanged(_ => updateDisplay());
+
+            updateDisplay();
         }
 
         private void onStatisticsUpdated(UserStatisticsUpdate update)
         {
-            if (update.Ruleset.Equals(ruleset.Value))
+            var activeRuleset = statisticsProvider?.ResolveVariantRuleset(ruleset.Value, selectedMods.Value) ?? ruleset.Value;
+
+            if (update.Ruleset.Equals(activeRuleset))
                 updateDisplay();
         }
 
         private void updateDisplay()
         {
-            var statistics = statisticsProvider?.GetStatisticsFor(ruleset.Value);
+            var activeRuleset = statisticsProvider?.ResolveVariantRuleset(ruleset.Value, selectedMods.Value) ?? ruleset.Value;
+            var statistics = statisticsProvider?.GetStatisticsFor(activeRuleset);
 
             loadingLayer.State.Value = statistics == null ? Visibility.Visible : Visibility.Hidden;
+
+            modeLabel.Text = formatModeLabel(activeRuleset);
 
             // TODO: implement highest rank tooltip
             // `RankHighest` resides in `APIUser`, but `api.LocalUser` doesn't update
@@ -80,6 +98,15 @@ namespace osu.Game.Users
 
             countryRankDisplay.Content.Text = statistics?.CountryRank?.ToLocalisableString("\\##,##0") ?? "-";
         }
+
+        private static string formatModeLabel(RulesetInfo r) => r.ShortName switch
+        {
+            @"osu" => @"osu!std",
+            @"osurx" => @"osu!rx",
+            @"osuap" => @"osu!ap",
+            @"taikorx" => @"taiko!rx",
+            _ => r.Name
+        };
 
         protected override Drawable CreateLayout()
         {
@@ -178,27 +205,42 @@ namespace osu.Game.Users
                             }
                         }
                     },
-                    new GridContainer
+                    new FillFlowContainer
                     {
                         Name = "Bottom content",
                         Margin = new MarginPadding { Top = main_content_height },
                         RelativeSizeAxes = Axes.X,
                         AutoSizeAxes = Axes.Y,
                         Padding = new MarginPadding(padding),
-                        ColumnDimensions = new[]
+                        Direction = FillDirection.Vertical,
+                        Spacing = new Vector2(0, 4),
+                        Children = new Drawable[]
                         {
-                            new Dimension(),
-                            new Dimension()
-                        },
-                        RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
-                        Content = new[]
-                        {
-                            new Drawable[]
+                            modeLabel = new OsuSpriteText
                             {
-                                globalRankDisplay = new GlobalRankDisplay(),
-                                countryRankDisplay = new ProfileValueDisplay(true)
+                                Font = OsuFont.GetFont(size: 12, weight: FontWeight.Bold),
+                                Colour = ColourProvider?.Light2 ?? Colours.GrayC,
+                            },
+                            new GridContainer
+                            {
+                                RelativeSizeAxes = Axes.X,
+                                AutoSizeAxes = Axes.Y,
+                                ColumnDimensions = new[]
                                 {
-                                    Title = UsersStrings.ShowRankCountrySimple,
+                                    new Dimension(),
+                                    new Dimension()
+                                },
+                                RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
+                                Content = new[]
+                                {
+                                    new Drawable[]
+                                    {
+                                        globalRankDisplay = new GlobalRankDisplay(),
+                                        countryRankDisplay = new ProfileValueDisplay(true)
+                                        {
+                                            Title = UsersStrings.ShowRankCountrySimple,
+                                        }
+                                    }
                                 }
                             }
                         }
