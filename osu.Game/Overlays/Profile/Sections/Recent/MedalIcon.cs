@@ -16,7 +16,7 @@ namespace osu.Game.Overlays.Profile.Sections.Recent
         private readonly string slug;
         private readonly Sprite sprite;
 
-        private string url => (Environment.GetEnvironmentVariable("TORII_WEB_URL")?.TrimEnd('/') ?? "https://lazer.shikkesora.com") + $"/image/achievement_images/{slug}@2x.png";
+        private string url => (Environment.GetEnvironmentVariable("TORII_WEB_URL")?.TrimEnd('/') ?? "https://toriinova.com") + $"/image/achievement_images/{slug}@2x.png";
 
         public MedalIcon(string slug)
         {

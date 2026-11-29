@@ -75,7 +75,7 @@ namespace osu.Game.Online.Chat
                                     .Split('/').Last(); // only keep domain name, ignoring protocol.
         }
 
-        private static string websiteRootUrl = "lazer.shikkesora.com";
+        private static string websiteRootUrl = "toriinova.com";
 
         private static void handleMatches(Regex regex, string display, string link, MessageFormatterResult result, int startIndex = 0, LinkAction? linkActionOverride = null,
                                           char[]? escapeChars = null)

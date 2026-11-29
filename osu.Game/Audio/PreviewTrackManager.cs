@@ -113,7 +113,7 @@ namespace osu.Game.Audio
 
             protected override Track GetTrack()
             {
-                string apiUrl = System.Environment.GetEnvironmentVariable("TORII_API_URL")?.TrimEnd('/') ?? "https://lazer-api.shikkesora.com";
+                string apiUrl = System.Environment.GetEnvironmentVariable("TORII_API_URL")?.TrimEnd('/') ?? "https://api.toriinova.com";
                 return trackManager.Get($"{apiUrl}/api/private/audio/beatmapset/{beatmapSetInfo.OnlineID}");
             }
         }

@@ -122,7 +122,7 @@ namespace osu.Game.Beatmaps.Drawables
 
             public class BundledBeatmapDownloadRequest : DownloadBeatmapSetRequest
             {
-                protected override string Uri => $"https://lazer-api.shikkesora.com/client-resources/bundled/{Model.OnlineID}.osz";
+                protected override string Uri => $"https://api.toriinova.com/client-resources/bundled/{Model.OnlineID}.osz";
 
                 public BundledBeatmapDownloadRequest(IBeatmapSetInfo beatmapSetInfo, bool minimiseDownloadSize)
                     : base(beatmapSetInfo, minimiseDownloadSize)

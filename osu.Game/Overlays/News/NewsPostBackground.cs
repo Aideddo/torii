@@ -36,7 +36,7 @@ namespace osu.Game.Overlays.News
                 return "Headers/news";
 
             if (source.StartsWith('/'))
-                return "https://lazer.shikkesora.com" + source;
+                return "https://toriinova.com" + source;
 
             return source;
         }

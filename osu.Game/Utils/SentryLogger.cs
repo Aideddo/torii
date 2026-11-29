@@ -53,7 +53,7 @@ namespace osu.Game.Utils
             if (DebugUtils.IsNUnitRunning)
                 return;
 
-            if (!game.IsDeployedBuild || !game.CreateEndpoints().WebsiteUrl.EndsWith(@".shikkesora.com", StringComparison.Ordinal))
+            if (!game.IsDeployedBuild || !game.CreateEndpoints().WebsiteUrl.EndsWith(@"toriinova.com", StringComparison.Ordinal))
                 return;
 
             sentrySession = SentrySdk.Init(options =>

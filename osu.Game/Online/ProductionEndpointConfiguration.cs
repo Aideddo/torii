@@ -7,8 +7,8 @@ namespace osu.Game.Online
     {
         public ProductionEndpointConfiguration()
         {
-            WebsiteUrl = @"https://lazer.shikkesora.com";
-            APIUrl = @"https://lazer-api.shikkesora.com";
+            WebsiteUrl = @"https://toriinova.com";
+            APIUrl = @"https://api.toriinova.com";
             APIClientSecret = @"FGc9GAtyHzeQDshWP5Ah7dega8hJACAJpQtw6OXk";
             APIClientID = "5";
             SpectatorUrl = $@"{APIUrl}/signalr/spectator";

@@ -15,8 +15,8 @@ namespace osu.Game.Online
             // override local para dev: TORII_API_URL / TORII_WEB_URL apuntan el cliente al
             // stack local (torii.local) sin tocar el default de prod. sin las envs seteadas
             // se comporta identico a siempre.
-            string api_url = System.Environment.GetEnvironmentVariable("TORII_API_URL")?.TrimEnd('/') ?? @"https://lazer-api.shikkesora.com";
-            string web_url = System.Environment.GetEnvironmentVariable("TORII_WEB_URL")?.TrimEnd('/') ?? @"https://lazer.shikkesora.com";
+            string api_url = System.Environment.GetEnvironmentVariable("TORII_API_URL")?.TrimEnd('/') ?? @"https://api.toriinova.com";
+            string web_url = System.Environment.GetEnvironmentVariable("TORII_WEB_URL")?.TrimEnd('/') ?? @"https://toriinova.com";
 
             APIUrl = api_url;
             WebsiteUrl = web_url;

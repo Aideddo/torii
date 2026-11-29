@@ -18,6 +18,6 @@ Torii for macOS
 
 Prefer Terminal? This one line does the same thing, no dialogs at all:
 
-  curl -fsSL https://lazer.shikkesora.com/install-mac.sh | bash
+  curl -fsSL https://toriinova.com/install-mac.sh | bash
 
   (add  -s -- nova  at the end for the Nova channel)

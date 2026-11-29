@@ -73,7 +73,7 @@ namespace osu.Game.Screens.Menu
                 },
             };
 
-            const string url = @"https://lazer.shikkesora.com/home/support";
+            const string url = @"https://toriinova.com/home/support";
             considerBecomingASupporterText = localisation.GetLocalisedBindableString(SupporterDisplayStrings.ConsiderBecomingASupporter(url));
         }
 
@@ -116,7 +116,7 @@ namespace osu.Game.Screens.Menu
             else
             {
                 supportFlow.AddText("Consider becoming an ", formatSemiBold);
-                supportFlow.AddLink("Torii supporter", "https://torii-web.shikkesora.com/wiki", formatSemiBold);
+                supportFlow.AddLink("Torii supporter", "https://hub.toriinova.com/wiki", formatSemiBold);
                 supportFlow.AddText(" to help support Torii's development", formatSemiBold);
 
                 backgroundBox.FadeColour(colours.Pink4, 250);

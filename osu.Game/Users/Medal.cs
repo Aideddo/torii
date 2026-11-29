@@ -11,7 +11,7 @@ namespace osu.Game.Users
     {
         public string Name { get; set; }
         public string InternalName { get; set; }
-        public string ImageUrl => (Environment.GetEnvironmentVariable("TORII_WEB_URL")?.TrimEnd('/') ?? "https://lazer.shikkesora.com") + $"/image/achievement_images/{InternalName}@2x.png";
+        public string ImageUrl => (Environment.GetEnvironmentVariable("TORII_WEB_URL")?.TrimEnd('/') ?? "https://toriinova.com") + $"/image/achievement_images/{InternalName}@2x.png";
         public string Description { get; set; }
     }
 }

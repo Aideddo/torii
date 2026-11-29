@@ -56,9 +56,9 @@ namespace osu.Game.Beatmaps
                 return null;
 
             if (ruleset != null)
-                return $@"https://lazer.shikkesora.com/beatmapsets/{beatmapSetInfo.OnlineID}#{ruleset.ShortName}";
+                return $@"https://toriinova.com/beatmapsets/{beatmapSetInfo.OnlineID}#{ruleset.ShortName}";
 
-            return $@"https://lazer.shikkesora.com/beatmapsets/{beatmapSetInfo.OnlineID}";
+            return $@"https://toriinova.com/beatmapsets/{beatmapSetInfo.OnlineID}";
         }
     }
 }

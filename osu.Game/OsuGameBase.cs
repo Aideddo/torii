@@ -807,7 +807,7 @@ namespace osu.Game
                     textWriter.WriteLine(@"Importantly, it is NOT the only directory you need a backup of to avoid losing data. If you copy only the ""files/"" directory, YOU WILL LOSE DATA.");
                     textWriter.WriteLine();
                     textWriter.WriteLine(@"For more information on how these files are organised,");
-                    textWriter.WriteLine(@"see https://lazer.shikkesora.com");
+                    textWriter.WriteLine(@"see https://toriinova.com");
                 }
             }
         }

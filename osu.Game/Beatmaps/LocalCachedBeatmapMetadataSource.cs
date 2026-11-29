@@ -180,7 +180,7 @@ namespace osu.Game.Beatmaps
             string cacheFilePath = storage.GetFullPath(cache_database_name);
             string compressedCacheFilePath = $@"{cacheFilePath}.bz2";
 
-            cacheDownloadRequest = new FileWebRequest(compressedCacheFilePath, $@"https://lazer-api.shikkesora.com/client-resources/{cache_database_name}.bz2?{DateTimeOffset.UtcNow:yyyyMMdd}");
+            cacheDownloadRequest = new FileWebRequest(compressedCacheFilePath, $@"https://api.toriinova.com/client-resources/{cache_database_name}.bz2?{DateTimeOffset.UtcNow:yyyyMMdd}");
 
             cacheDownloadRequest.Failed += ex =>
             {

@@ -8,7 +8,7 @@ namespace osu.Game.Online.API.Requests
     public class GetMenuContentRequest : OsuJsonWebRequest<APIMenuContent>
     {
         public GetMenuContentRequest()
-            : base(@"https://lazer.shikkesora.com/menu-content.json")
+            : base(@"https://toriinova.com/menu-content.json")
         {
         }
     }

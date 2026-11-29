@@ -30,7 +30,8 @@ namespace osu.Game.Online
             // torii.local es el host del stack de dev; solo resuelve a 127.0.0.1 via el hosts, asi
             // que confiarlo es inofensivo en prod (no resuelve en una maquina normal).
             return Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-                   && (uri.Host.EndsWith(@".shikkesora.com", StringComparison.OrdinalIgnoreCase)
+                   && (uri.Host.Equals(@"toriinova.com", StringComparison.OrdinalIgnoreCase)
+                       || uri.Host.EndsWith(@".toriinova.com", StringComparison.OrdinalIgnoreCase)
                        || uri.Host.Equals(@"torii.local", StringComparison.OrdinalIgnoreCase)
                        || uri.Host.EndsWith(@".torii.local", StringComparison.OrdinalIgnoreCase));
         }

@@ -75,7 +75,7 @@ namespace osu.Game.Tournament.Screens.Drawings
                     }
                 };
 
-                links.AddLink("Click for details on the file format", "https://lazer.shikkesora.com/wiki/en/Tournament_Drawings", t => t.Colour = Color4.White);
+                links.AddLink("Click for details on the file format", "https://hub.toriinova.com/wiki/en/Tournament_Drawings", t => t.Colour = Color4.White);
                 return;
             }
 

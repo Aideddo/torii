@@ -52,8 +52,8 @@
     <IsPackable>false</IsPackable>
     <Authors>Torii Team</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ShikkesoraSIM/torii-osu</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/ShikkesoraSIM/torii-osu</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/ShikkesoraSIM/torii</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ShikkesoraSIM/torii</RepositoryUrl>
     <PackageReleaseNotes>Automated release.</PackageReleaseNotes>
     <Company>Torii Team</Company>
     <Copyright>Copyright (c) 2025 ppy Pty Ltd. Torii modifications copyright (c) 2026 Torii Team.</Copyright>

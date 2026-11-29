@@ -145,7 +145,7 @@ namespace osu.Game.Overlays.Changelog
             };
 
             supportLinkText.AddText("Support further development of Torii and ");
-            supportLinkText.AddLink("become a Torii supporter", @"https://torii-web.shikkesora.com/wiki", t => t.Font = t.Font.With(weight: FontWeight.Bold));
+            supportLinkText.AddLink("become a Torii supporter", @"https://hub.toriinova.com/wiki", t => t.Font = t.Font.With(weight: FontWeight.Bold));
             supportLinkText.AddText(" today!");
         }
 

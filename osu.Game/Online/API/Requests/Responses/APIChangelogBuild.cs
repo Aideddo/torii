@@ -35,7 +35,7 @@ namespace osu.Game.Online.API.Requests.Responses
         [JsonProperty("versions")]
         public VersionNavigation Versions { get; set; }
 
-        public string Url => $"https://lazer.shikkesora.com/home/changelog/{UpdateStream.Name}/{Version}";
+        public string Url => $"https://toriinova.com/home/changelog/{UpdateStream.Name}/{Version}";
 
         public class VersionNavigation
         {
