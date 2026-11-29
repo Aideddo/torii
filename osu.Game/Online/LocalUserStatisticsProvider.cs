@@ -11,7 +11,9 @@ using osu.Game.Extensions;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Overlays.Profile;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Users;
 
 namespace osu.Game.Online
@@ -48,6 +50,28 @@ namespace osu.Game.Online
         /// <param name="ruleset">The ruleset to return the corresponding <see cref="UserStatistics"/> for.</param>
         public UserStatistics? GetStatisticsFor(RulesetInfo ruleset) => statisticsCache.GetValueOrDefault(ruleset.ShortName);
 
+        /// <summary>
+        /// Resolves the active profile variant ruleset (e.g. osu!rx, osu!ap, taiko!rx) for the given base ruleset
+        /// based on the currently selected mods, falling back to <paramref name="baseRuleset"/> when no matching variant exists.
+        /// </summary>
+        /// <param name="baseRuleset">The currently selected base ruleset.</param>
+        /// <param name="mods">The currently selected mods.</param>
+        public RulesetInfo ResolveVariantRuleset(RulesetInfo baseRuleset, IReadOnlyList<Mod>? mods)
+        {
+            if (mods == null || mods.Count == 0)
+                return baseRuleset;
+
+            bool hasRelax = mods.Any(m => m is ModRelax || m.Acronym.Equals(@"RX", StringComparison.OrdinalIgnoreCase));
+            if (hasRelax && ProfileRulesetVariants.TryGet($@"{baseRuleset.ShortName}rx", rulesets) is RulesetInfo rxVariant)
+                return rxVariant;
+
+            bool hasAutopilot = mods.Any(m => m.Acronym.Equals(@"AP", StringComparison.OrdinalIgnoreCase));
+            if (hasAutopilot && ProfileRulesetVariants.TryGet($@"{baseRuleset.ShortName}ap", rulesets) is RulesetInfo apVariant)
+                return apVariant;
+
+            return baseRuleset;
+        }
+
         protected override void LoadComplete()
         {
             base.LoadComplete();
@@ -70,11 +94,15 @@ namespace osu.Game.Online
 
             foreach (var ruleset in rulesets.AvailableRulesets.Where(r => r.IsLegacyRuleset()))
                 RefetchStatistics(ruleset);
+
+            // Torii: also fetch statistics for profile ruleset variants (e.g. osurx, osuap, taikorx).
+            foreach (var variant in ProfileRulesetVariants.BuildProfileTabs(rulesets).Where(ProfileRulesetVariants.IsVariant))
+                RefetchStatistics(variant);
         }
 
         public void RefetchStatistics(RulesetInfo ruleset, Action<UserStatisticsUpdate>? callback = null)
         {
-            if (!ruleset.IsLegacyRuleset())
+            if (!ruleset.IsLegacyRuleset() && !ProfileRulesetVariants.IsVariant(ruleset))
                 throw new InvalidOperationException($@"Retrieving statistics is not supported for ruleset {ruleset.ShortName}");
 
             var request = new GetUserRequest(api.LocalUser.Value.Id, ruleset);

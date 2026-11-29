@@ -69,7 +69,9 @@ namespace osu.Game.Online
             if (!watchedScores.Remove(scoreId, out var scoreInfo))
                 return;
 
-            statisticsProvider.RefetchStatistics(scoreInfo.Ruleset, u => Schedule(() =>
+            var targetRuleset = statisticsProvider.ResolveVariantRuleset(scoreInfo.Ruleset, scoreInfo.Mods);
+
+            statisticsProvider.RefetchStatistics(targetRuleset, u => Schedule(() =>
             {
                 if (u.OldStatistics != null)
                     latestUpdate.Value = new ScoreBasedUserStatisticsUpdate(scoreInfo, u.OldStatistics, u.NewStatistics);
