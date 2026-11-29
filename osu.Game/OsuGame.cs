@@ -653,6 +653,12 @@ namespace osu.Game
 
             configSkin = LocalConfig.GetBindable<string>(OsuSetting.Skin);
 
+            if (Guid.TryParse(configSkin.Value, out Guid configuredSkinId)
+                && (configuredSkinId == SkinInfo.ARGON_SKIN || configuredSkinId == SkinInfo.ARGON_PRO_SKIN))
+            {
+                configSkin.Value = SkinInfo.TRIANGLES_SKIN.ToString();
+            }
+
             // Transfer skin from config to realm instance once on startup.
             SkinManager.SetSkinFromConfiguration(configSkin.Value);
 

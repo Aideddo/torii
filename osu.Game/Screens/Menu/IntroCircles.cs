@@ -15,9 +15,11 @@ namespace osu.Game.Screens.Menu
 {
     public partial class IntroCircles : IntroScreen
     {
-        protected override string BeatmapHash => "3c8b1fcc9434dbb29e2fb613d3b9eada9d7bb6c125ceb32396c3b53437280c83";
+        protected override string BeatmapHash => "858df59817b505f98bb9fd7acf961f698cdf673c44e833f81d847e15ebe80796";
 
-        protected override string BeatmapFile => "circles.osz";
+        protected override string BeatmapFile => "torii_theme_a.osz";
+
+        protected override string? ExpectedToriiAudioFile => "torii_theme_a.ogg";
 
         public const double TRACK_START_DELAY = 600;
 

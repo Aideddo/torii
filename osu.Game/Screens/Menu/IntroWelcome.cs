@@ -23,8 +23,9 @@ namespace osu.Game.Screens.Menu
 {
     public partial class IntroWelcome : IntroScreen
     {
-        protected override string BeatmapHash => "cac051dacae9f9e2e7a9de27cb189fc955a62243895f19917d613bb85d68eb42";
-        protected override string BeatmapFile => "welcome.osz";
+        protected override string BeatmapHash => "7c43dc755a274e427552642e9fd966eeedf46765ec4e19e6e272c3862acf2c0e";
+        protected override string BeatmapFile => "torii_theme_c.osz";
+        protected override string? ExpectedToriiAudioFile => "torii_theme_c.ogg";
         private const double delay_step_two = 2142;
 
         private SkinnableSound skinnableWelcome;

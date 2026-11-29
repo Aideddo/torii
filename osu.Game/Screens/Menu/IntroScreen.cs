@@ -53,6 +53,12 @@ namespace osu.Game.Screens.Menu
         /// </summary>
         protected abstract string BeatmapFile { get; }
 
+        /// <summary>
+        /// Torii: expected audio filename inside the Torii intro beatmap set, used so legacy osu! intro
+        /// beatmaps cached in Realm are ignored and replaced by Torii's own tracks.
+        /// </summary>
+        protected virtual string? ExpectedToriiAudioFile => null;
+
         protected IBindable<bool> MenuVoice { get; private set; }
 
         protected IBindable<bool> MenuMusic { get; private set; }
@@ -183,7 +189,10 @@ namespace osu.Game.Screens.Menu
 
             bool loadThemedIntro()
             {
-                var setInfo = beatmaps.QueryBeatmapSet(b => b.Protected && b.Hash == BeatmapHash);
+                string? expectedAudio = ExpectedToriiAudioFile;
+                var setInfo = expectedAudio != null
+                    ? beatmaps.QueryBeatmapSet(b => b.Protected && b.Files.Any(f => f.Filename == expectedAudio))
+                    : beatmaps.QueryBeatmapSet(b => b.Protected && b.Hash == BeatmapHash);
 
                 if (setInfo == null)
                     return false;
