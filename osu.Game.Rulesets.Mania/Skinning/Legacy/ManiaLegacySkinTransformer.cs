@@ -138,7 +138,7 @@ namespace osu.Game.Rulesets.Mania.Skinning.Legacy
                                 new LegacyManiaComboCounter(),
                                 new SpectatorList(),
                                 new DrawableGameplayLeaderboard(),
-                                new LegacyBarHitErrorMeter(),
+                                new BarHitErrorMeter(),
                             };
                     }
 

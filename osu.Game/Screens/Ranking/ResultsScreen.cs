@@ -68,16 +68,6 @@ namespace osu.Game.Screens.Ranking
 
         private bool skipExitTransition;
 
-        /// <summary>
-        /// torii: seteado por <see cref="LegacyRankingOverlay"/> en el modo stable post-gameplay:
-        /// la vista detallada (el ranking panel legacy) es la UNICA vista — el chrome stock
-        /// (score panel list) no se ve nunca, back sale del screen directo en vez de "cerrar"
-        /// la vista de detalles, y Select no la togglea.
-        /// </summary>
-        internal bool LegacyStableDirectMode;
-
-        private LegacyRankingOverlay? legacyOverlay;
-
         protected StatisticsPanel StatisticsPanel { get; private set; } = null!;
 
         private Drawable bottomPanel = null!;
@@ -89,7 +79,6 @@ namespace osu.Game.Screens.Ranking
         private Task lastFetchTask = Task.CompletedTask;
 
         private readonly Bindable<bool> useV2ResultsScreen = new Bindable<bool>();
-        private readonly Bindable<bool> useLegacyResults = new Bindable<bool>();
         private Container v2PanelContainer = null!;
         private ShearedButton layoutButton = null!;
         private ShearedButton backButton = null!;
@@ -100,11 +89,9 @@ namespace osu.Game.Screens.Ranking
         private ToriiResultsNoticeOverlay? noticeOverlay;
         private readonly Bindable<bool> noticeSeen = new Bindable<bool>();
 
-        private bool v2LayoutEnabled => !useLegacyResults.Value && useV2ResultsScreen.Value && this is SoloResultsScreen && Score?.BeatmapInfo != null;
+        private bool v2LayoutEnabled => useV2ResultsScreen.Value && this is SoloResultsScreen && Score?.BeatmapInfo != null;
         private bool showingV2Layout => v2LayoutEnabled && !showingOriginalLayout;
-        private bool shouldFlairForCurrentScore => player != null && Score?.User.IsBot == false && !(useLegacyResults.Value && this is SoloResultsScreen);
-
-        public bool UsesLegacyPresentation => useLegacyResults.Value;
+        private bool shouldFlairForCurrentScore => player != null && Score?.User.IsBot == false;
 
         /// <summary>
         /// Whether the user can retry the beatmap from the results screen.
@@ -138,7 +125,6 @@ namespace osu.Game.Screens.Ranking
         private void load(AudioManager audio, Configuration.OsuConfigManager config)
         {
             config.BindWith(Configuration.OsuSetting.UseV2ResultsScreen, useV2ResultsScreen);
-            useLegacyResults.Value = Configuration.ToriiStableUI.Results(config);
             config.BindWith(Configuration.OsuSetting.ToriiResultsNoticeSeen, noticeSeen);
 
             popInSample = audio.Samples.Get(@"UI/overlay-pop-in");
@@ -262,7 +248,7 @@ namespace osu.Game.Screens.Ranking
                 // this is mostly for medal display.
                 // we don't want the medal animation to trample on the results screen animation, so we (ab)use `OverlayActivationMode`
                 // to give the results screen enough time to play the animation out before the medals can be shown.
-                Scheduler.AddDelayed(() => OverlayActivationMode.Value = OverlayActivation.All, shouldFlair ? AccuracyCircle.TOTAL_DURATION + 1000 : useLegacyResults.Value && this is SoloResultsScreen ? 4000 : 0);
+                Scheduler.AddDelayed(() => OverlayActivationMode.Value = OverlayActivation.All, shouldFlair ? AccuracyCircle.TOTAL_DURATION + 1000 : 0);
             }
 
             buttons.Add(backButton = new ShearedButton
@@ -350,15 +336,7 @@ namespace osu.Game.Screens.Ranking
             if (Score?.BeatmapInfo?.BeatmapSet != null && Score.BeatmapInfo.BeatmapSet.OnlineID > 0)
                 buttons.Add(new FavouriteButton(Score.BeatmapInfo.BeatmapSet));
 
-            // torii: results estilo stable. montado ENCIMA de todo el contenido del screen: la
-            // vista de detalles (statistics panel) pasa a mostrarse como el ranking panel de
-            // stable, la barra stock de abajo se re-estiliza flotante y el back button pasa a ser
-            // el legacy skineado. Depth MinValue: los subclasses (multi team results) agregan su
-            // chrome DESPUES de este load y quedaria dibujado encima del panel legacy si no.
-            if (useLegacyResults.Value)
-                AddInternal(legacyOverlay = new LegacyRankingOverlay(this, StatisticsPanel, VerticalScrollContent, bottomPanel, autoShowDetails: this is SoloResultsScreen) { Depth = float.MinValue });
-
-            AddInternal(noticeOverlay = new ToriiResultsNoticeOverlay(useV2ResultsScreen, useLegacyResults, noticeSeen)
+            AddInternal(noticeOverlay = new ToriiResultsNoticeOverlay(useV2ResultsScreen, noticeSeen)
             {
                 Depth = float.MinValue + 1,
             });
@@ -374,11 +352,6 @@ namespace osu.Game.Screens.Ranking
                 showingOriginalLayout = false;
                 updateResultsLayout();
             }, true);
-            useLegacyResults.BindValueChanged(_ =>
-            {
-                showingOriginalLayout = false;
-                updateResultsLayout();
-            });
 
             fetchScores(null);
         }
@@ -440,12 +413,12 @@ namespace osu.Game.Screens.Ranking
                 }
             }
 
-            BackButtonVisibility.Value = !showingV2Layout && !useLegacyResults.Value;
+            BackButtonVisibility.Value = !showingV2Layout;
             VerticalScrollContent.FitToViewport = showingV2Layout;
             v2Footer.Alpha = showingV2Layout ? 1 : 0;
             classicFooterBackground.Alpha = showingV2Layout ? 0 : 1;
             buttons.Alpha = showingV2Layout ? 0 : 1;
-            bottomPanel.Height = useLegacyResults.Value ? 0 : showingV2Layout ? DrawWidth * V2ResultsFooter.DESIGN_HEIGHT / 1280 : TwoLayerButton.SIZE_EXTENDED.Y;
+            bottomPanel.Height = showingV2Layout ? DrawWidth * V2ResultsFooter.DESIGN_HEIGHT / 1280 : TwoLayerButton.SIZE_EXTENDED.Y;
 
             ScorePanelList.Alpha = showingV2Layout ? 0 : 1;
             ScorePanelList.HandleInput = !showingV2Layout;
@@ -676,12 +649,6 @@ namespace osu.Game.Screens.Ranking
                 return true;
             }
 
-            // torii: en el modo stable directo no hay vista intermedia a la que "volver" (el
-            // chrome stock no se ve nunca): si la vista esta scrolleada en los extras primero
-            // vuelve arriba, y despues back sale del screen de una, como stable.
-            if (LegacyStableDirectMode)
-                return legacyOverlay?.HandleBackScroll() == true;
-
             if (showingV2Layout && v2PanelContainer.Children.OfType<V2ResultsPanel>().Any(p => p.CloseLeaderboard() || p.CloseDetails()))
                 return true;
 
@@ -775,11 +742,6 @@ namespace osu.Game.Screens.Ranking
                     break;
 
                 case GlobalAction.Select:
-                    // torii: en el modo stable directo la vista detallada es la unica vista;
-                    // togglearla revelaria el chrome stock escondido.
-                    if (LegacyStableDirectMode)
-                        return true;
-
                     if (showingV2Layout)
                     {
                         foreach (var panel in v2PanelContainer.Children.OfType<V2ResultsPanel>())

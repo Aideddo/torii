@@ -165,17 +165,11 @@ namespace osu.Game
         private const float toolbar_reveal_edge = 5;
         private const double toolbar_auto_hide_delay = 1500;
 
-        // torii: avisos sobre la toolbar. a los ~30 Ctrl+T sugerimos el auto-hide; al activar el stable
-        // song select mostramos un disclaimer de que es experimental.
+        // torii: avisos sobre la toolbar. a los ~30 Ctrl+T sugerimos el auto-hide.
         private Bindable<int> toolbarToggleHintWatcher;
-        private Bindable<bool> legacyStableDisclaimerWatcher;
         private osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay autoHideHint;
-        private osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay stableSongSelectPromo;
-        private osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay stableSongSelectDisclaimer;
         private osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay newDefaultThemeHint;
         private bool newThemeHintScheduled;
-        private bool stableV2PromoScheduled;
-        private int classicPromoMenuVisits;
         private bool classicPromoPlayedMap;
 
         // torii: preview transitorio del tamano de cursor, lo dispara el hotkey Ctrl+Shift+rueda/+/-.
@@ -316,19 +310,6 @@ namespace osu.Game
         /// The footer holds the logo in front of everything while it tracks it. Torii: a screen may keep it just below the
         /// <see cref="ScreenFrontLayer"/> instead (above the footer, under the layer's content).
         /// </summary>
-        private void updateLegacySongSelectAspectRatio()
-        {
-            bool useFixed = ScreenStack.CurrentScreen is SongSelect && ToriiStableUI.SongSelect(LocalConfig)
-                            || ScreenStack.CurrentScreen is ResultsScreen && ToriiStableUI.Results(LocalConfig)
-                            || ScreenStack.CurrentScreen is PlayerLoader or Player && ToriiStableUI.GameplayScreens(LocalConfig);
-            ScreenContainer.SetFixedAspectRatio(useFixed ? legacySongSelectAspectRatio.Value switch
-            {
-                LegacySongSelectAspectRatio.Widescreen => 16f / 9,
-                LegacySongSelectAspectRatio.WidescreenTall => 16f / 10,
-                _ => null,
-            } : null);
-        }
-
         private void updateLogoDepth()
         {
             float depth = !logoInFront ? 0 : screenFrontLayer.HoldLogoBelow.Value ? -1.5f : float.MinValue;
@@ -354,11 +335,6 @@ namespace osu.Game
         private Bindable<float> uiScale;
 
         private Bindable<UserActivity> configUserActivity;
-        private readonly BindableBool legacySongSelectEnabled = new BindableBool();
-        private readonly BindableBool legacyResultsEnabled = new BindableBool();
-
-        private readonly BindableBool legacyFpsCounter = new BindableBool();
-        private readonly Bindable<LegacySongSelectAspectRatio> legacySongSelectAspectRatio = new Bindable<LegacySongSelectAspectRatio>();
 
         private Bindable<string> configSkin;
 
@@ -1523,17 +1499,9 @@ namespace osu.Game
 
             Dependencies.Cache(ScreenFooter);
 
-            legacyResultsEnabled.Value = ToriiStableUI.Results(LocalConfig);
-            legacyResultsEnabled.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
-            legacySongSelectEnabled.Value = ToriiStableUI.SongSelect(LocalConfig);
-            LocalConfig.BindWith(OsuSetting.ToriiLegacySongSelectAspectRatio, legacySongSelectAspectRatio);
-            legacySongSelectEnabled.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
-            legacySongSelectAspectRatio.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
-
             ScreenStack.ScreenPushed += screenPushed;
             ScreenStack.ScreenExited += screenExited;
 
-            // GooGuTeam: lazer's counter steps aside while stable's is chosen; both follow the same show/hide setting.
             var modernFpsCounterHolder = new Container { RelativeSizeAxes = Axes.Both };
             topMostOverlayContent.Add(modernFpsCounterHolder);
 
@@ -1543,12 +1511,6 @@ namespace osu.Game
                 Origin = Anchor.BottomRight,
                 Margin = new MarginPadding(5),
             }, modernFpsCounterHolder.Add);
-
-            loadComponentSingleFile(new LegacyFpsDisplay(), topMostOverlayContent.Add);
-
-            // kept in a field: config bindings are weak, and a bound copy nothing holds stops reacting once it is collected.
-            legacyFpsCounter.Value = ToriiStableUI.FpsCounter(LocalConfig);
-            legacyFpsCounter.BindValueChanged(legacy => modernFpsCounterHolder.Alpha = legacy.NewValue ? 0 : 1, true);
 
             // torii: el badge del flush de audio pre-gameplay vive ACA y no adentro del
             // PlayerLoader: si el mapa carga rapido, la pantalla se va pero el badge
@@ -1638,8 +1600,6 @@ namespace osu.Game
             Toolbar.TrackScreenVisibility(ScreenStack, LocalConfig);
 
             // torii: popups glass (estilo briefing) de descubrimiento. uno recomienda el auto-hide de la
-            // toolbar (lo dispara A: uso frecuente de la toolbar, o C: estar en la stable song select);
-            // el otro promociona la stable song select a quien no la usa (B). el toggle real va embebido.
             loadComponentSingleFile(autoHideHint = new osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay
             {
                 Title = "Try Auto-hide toolbar!",
@@ -1647,21 +1607,6 @@ namespace osu.Game
                 ToggleHint = "Reveal it any time by moving the cursor to the very top of the screen.",
                 Accent = osu.Game.Overlays.ToriiBriefing.BriefingTheme.AccentPink,
                 Toggle = LocalConfig.GetBindable<bool>(OsuSetting.ToriiAutoHideToolbar),
-            }, topMostOverlayContent.Add);
-
-            loadComponentSingleFile(stableSongSelectPromo = new osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay
-            {
-                Title = "Torii Classic UI has been improved and is now more complete!",
-                ActionLabel = "Try Torii Classic",
-                DismissLabel = "Not now",
-                Credit = "Original UI and assets by telecomadm1145. Integrated into Torii with permission.",
-                Action = () => osu.Game.Overlays.Settings.UIThemeRestartCoordinator.ApplyStableUI(LocalConfig, this, dialogOverlay),
-            }, topMostOverlayContent.Add);
-
-            loadComponentSingleFile(stableSongSelectDisclaimer = new osu.Game.Overlays.ToriiBriefing.ToriiFeatureHintOverlay
-            {
-                Title = "Torii Classic song select is experimental",
-                Accent = osu.Game.Overlays.ToriiBriefing.BriefingTheme.AccentCyan,
             }, topMostOverlayContent.Add);
 
             // torii: aviso (una sola vez) de que glass es el nuevo theme default. sin toggle, solo informa;
@@ -2356,14 +2301,6 @@ namespace osu.Game
                     if (e.NewValue >= 30)
                         ShowAutoHideHint(false);
                 });
-
-                // al activar el stable song select, mostramos un disclaimer de que es experimental.
-                legacyStableDisclaimerWatcher = LocalConfig.GetBindable<bool>(OsuSetting.ToriiLegacyFooterUseSkin);
-                legacyStableDisclaimerWatcher.BindValueChanged(e =>
-                {
-                    if (e.NewValue)
-                        postStableSongSelectDisclaimer();
-                });
             }
 
             if (!autoHideToolbar.Value)
@@ -2443,23 +2380,7 @@ namespace osu.Game
         /// <summary>
         /// torii: popup (una sola vez) que le ofrece la stable song select a quien no la usa. lo dispara
         /// la song select tras varias visitas (B). el toggle embebido la prende al toque.
-        /// </summary>
-        public void ShowStableSongSelectPromo()
-        {
-            if (OverlayActivationMode.Value == OverlayActivation.Disabled)
-                return;
-
-            if (LocalConfig.Get<bool>(OsuSetting.ToriiClassicThemePromoShown))
-                return;
-
-            if (stableSongSelectPromo == null || !stableSongSelectPromo.IsLoaded)
-                return;
-
-            LocalConfig.SetValue(OsuSetting.ToriiClassicThemePromoShown, true);
-
-            stableSongSelectPromo.Present("Previously, the classic interface had a partial song select and results screen. It now includes a much more complete song select, carousel, leaderboard, mod menu, results screen and footer.\n\nTo use it, change UI theme to Torii Classic in Settings. You can choose which classic components to use under Torii > Torii Classic. Restart to apply.");
-        }
-
+        /// <summary>
         /// <summary>
         /// torii: popup (una sola vez) que avisa que glass paso a ser el theme default. lo dispara la
         /// migracion de OsuGameBase via el flag pending; al mostrarlo consumimos el flag asi el aviso no
@@ -2494,24 +2415,6 @@ namespace osu.Game
             cursorSizePreview?.OnAdjusted();
         }
 
-        public void ShowStableSongSelectDisclaimer()
-        {
-            if (OverlayActivationMode.Value == OverlayActivation.Disabled)
-                return;
-
-            if (LocalConfig.Get<bool>(OsuSetting.ToriiStableDisclaimerSeen))
-                return;
-
-            LocalConfig.SetValue(OsuSetting.ToriiStableDisclaimerSeen, true);
-
-            stableSongSelectDisclaimer?.Present("Heads up: the classic song select is experimental. Some skins may look broken and there can be bugs. You can change its components in Settings > Torii > Torii Classic, then apply and restart.");
-        }
-
-        private void postStableSongSelectDisclaimer()
-        {
-            ShowStableSongSelectDisclaimer();
-        }
-
         private float horizontalOffsetAdjust;
 
         /// <summary>
@@ -2539,7 +2442,6 @@ namespace osu.Game
 
         protected virtual void ScreenChanged([CanBeNull] IOsuScreen current, [CanBeNull] IOsuScreen newScreen)
         {
-            updateLegacySongSelectAspectRatio();
             toriiPointsWatcher?.SetGameplay(newScreen is PlayerLoader or Player);
 
             SentrySdk.ConfigureScope(scope =>
@@ -2556,8 +2458,6 @@ namespace osu.Game
             switch (current)
             {
                 case Player player:
-                    if (player.GameplayState is { HasPassed: true } or { HasFailed: true })
-                        classicPromoPlayedMap = true;
                     player.PlayingState.UnbindFrom(UserPlayingState);
 
                     // reset for sanity.
@@ -2575,20 +2475,6 @@ namespace osu.Game
                 case MainMenu menu:
                     menuScreen = menu;
                     devBuildBanner?.Show();
-                    classicPromoMenuVisits++;
-                    if (classicPromoMenuVisits > 1 && classicPromoPlayedMap && !stableV2PromoScheduled && !LocalConfig.Get<bool>(OsuSetting.ToriiClassicThemePromoShown))
-                    {
-                        stableV2PromoScheduled = true;
-                        Scheduler.AddDelayed(() =>
-                        {
-                            stableV2PromoScheduled = false;
-                            if (ScreenStack.CurrentScreen == menu && menu.GetChildScreen() == null
-                                && newDefaultThemeHint?.State.Value != Visibility.Visible
-                                && Settings?.State.Value != Visibility.Visible
-                                && dialogOverlay?.State.Value != Visibility.Visible)
-                                ShowStableSongSelectPromo();
-                        }, 1800);
-                    }
                     break;
 
                 case Player player:

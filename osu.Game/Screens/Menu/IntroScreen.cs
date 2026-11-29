@@ -128,7 +128,7 @@ namespace osu.Game.Screens.Menu
             beatmap = Beatmap.BeginLease(false);
 
             MenuVoice = config.GetBindable<bool>(OsuSetting.MenuVoice);
-            legacyMainMenu = new BindableBool(ToriiStableUI.MainMenu(config));
+            legacyMainMenu = new BindableBool(false);
             MenuMusic = config.GetBindable<bool>(OsuSetting.MenuMusic);
 
             if (api.LocalUser.Value.IsSupporter)

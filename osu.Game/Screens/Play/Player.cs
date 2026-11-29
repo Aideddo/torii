@@ -337,7 +337,7 @@ namespace osu.Game.Screens.Play
         {
             // torii: capturado aca porque loadPlayableBeatmap corre adentro de este load.
             constantHitsoundVolume = config.Get<bool>(OsuSetting.ToriiConstantHitsoundVolume);
-            legacyGameplayScreens = ToriiStableUI.GameplayScreens(config);
+            legacyGameplayScreens = false;
             vrStoryboardOverlayInFront = config.Get<bool>(OsuSetting.VRStoryboardOverlayInFront);
 
             var gameplayMods = Mods.Value.Select(m => m.DeepClone()).ToArray();
@@ -709,12 +709,8 @@ namespace osu.Game.Screens.Play
                         Clock = DrawableRuleset.FrameStableClock,
                         ProcessCustomClock = false,
                         BreakTracker = breakTracker,
-                        ShowStandardDisplay = !legacyGameplayScreens,
-                    }.With(o =>
-                    {
-                        if (legacyGameplayScreens)
-                            o.Add(new LegacyBreakOverlay(breakTracker));
-                    }),
+                        ShowStandardDisplay = true,
+                    },
                     // display the cursor above some HUD elements.
                     DrawableRuleset.Cursor?.CreateProxy() ?? new Container(),
                     SkipIntroOverlay = CreateSkipOverlay(DrawableRuleset.GameplayStartTime).With(o =>
@@ -761,7 +757,7 @@ namespace osu.Game.Screens.Play
 
         protected virtual SkipOverlay CreateSkipOverlay(double startTime) => createStandardSkipOverlay(startTime);
 
-        private SkipOverlay createStandardSkipOverlay(double startTime) => legacyGameplayScreens ? new LegacySkipOverlay(startTime) : new SkipOverlay(startTime);
+        private SkipOverlay createStandardSkipOverlay(double startTime) => new SkipOverlay(startTime);
 
         private void onBreakTimeChanged(ValueChangedEvent<bool> isBreakTime)
         {

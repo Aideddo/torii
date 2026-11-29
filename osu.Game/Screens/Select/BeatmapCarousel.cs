@@ -155,7 +155,7 @@ namespace osu.Game.Screens.Select
 
             config.BindWith(OsuSetting.RandomSelectAlgorithm, randomAlgorithm);
 
-            legacySongSelect = new BindableBool(ToriiStableUI.SongSelect(config));
+            legacySongSelect = new BindableBool(false);
             legacySongSelect.BindValueChanged(_ =>
             {
                 if (Criteria != null)

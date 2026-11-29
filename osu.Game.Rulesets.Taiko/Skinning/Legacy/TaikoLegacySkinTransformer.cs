@@ -95,7 +95,7 @@ namespace osu.Game.Rulesets.Taiko.Skinning.Legacy
                                 new LegacyDefaultComboCounter(),
                                 new SpectatorList(),
                                 new DrawableGameplayLeaderboard(),
-                                new LegacyBarHitErrorMeter(),
+                                new BarHitErrorMeter(),
                             };
                     }
 

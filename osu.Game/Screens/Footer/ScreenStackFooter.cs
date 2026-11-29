@@ -13,7 +13,6 @@ using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Skinning;
-using osu.Game.Skinning.Select;
 using osuTK;
 
 namespace osu.Game.Screens.Footer
@@ -46,32 +45,6 @@ namespace osu.Game.Screens.Footer
         private readonly IBindable<ScreenFooterContent> footerContent = new Bindable<ScreenFooterContent>(ScreenFooterContent.None);
 
         private readonly ScreenStackTracker screenTracker;
-        private bool allowLegacyFooterSkinning;
-
-        // ─── Torii: legacy (stable-style) song-select footer ────────────────
-        // frenzibyte's upstream PRs add the skinnable legacy footer but leave it
-        // unmounted. We render it here (ScreenStackFooter is full-screen) inside a
-        // DrawSizePreservingFillContainer at the same 1366x768 logical space the PR
-        // calibrates its coordinates against, then hand the default footer chrome
-        // off to it when a legacy skin is active on an opted-in screen (song select).
-        [Resolved]
-        private SkinManager skins { get; set; } = null!;
-
-        [Resolved]
-        private OsuConfigManager config { get; set; } = null!;
-
-        [Resolved]
-        private IBindable<WorkingBeatmap> beatmap { get; set; } = null!;
-
-        private readonly IBindable<Skin> currentSkin = new Bindable<Skin>();
-        private Bindable<bool> footerUseSkin = null!;
-        // torii: toggle independiente del footer legacy. el footer legacy se muestra si el stable esta
-        // prendido (footerUseSkin) O si este toggle standalone esta prendido.
-        private Bindable<bool> legacyFooterStandalone = null!;
-        private DrawSizePreservingFillContainer? legacyFooterContainer;
-        private LegacyFooter? legacyFooter;
-        private bool legacyFooterLoading;
-        private int legacyFooterGeneration;
 
         public ScreenStackFooter(ScreenStack screenStack, ScreenFooter.BackReceptor? backReceptor = null)
         {
@@ -96,142 +69,6 @@ namespace osu.Game.Screens.Footer
             screenTracker.ScreenChanged += onScreenChanged;
 
             footerContent.BindValueChanged(_ => Scheduler.AddOnce(footerContentChanged));
-        }
-
-        [BackgroundDependencyLoader]
-        private void load()
-        {
-            currentSkin.BindTo(skins.CurrentSkin);
-            currentSkin.BindValueChanged(_ => onSkinChanged());
-
-            // Rebuild the legacy footer when the "skin the footer" toggle changes so it
-            // applies live (it reads the setting once at construction).
-            footerUseSkin = new BindableBool(ToriiStableUI.Footer(config));
-            footerUseSkin.BindValueChanged(_ => onSkinChanged());
-
-            // The standalone "Legacy footer" toggle only flips whether the footer is mounted, so a plain
-            // updateLegacyFooter (lazy-load + fade) is enough - no full skin teardown needed.
-            legacyFooterStandalone = new BindableBool(false);
-            legacyFooterStandalone.BindValueChanged(_ => updateLegacyFooter());
-
-            // When an overlay (mod select etc.) takes/leaves the footer, the legacy
-            // chrome must step aside / return.
-            Footer.OverlayStateChanged += updateLegacyFooter;
-
-            // Torii: the legacy footer hides with the footer (song select's press-and-hold background reveal).
-            Footer.State.BindValueChanged(_ => updateLegacyFooter());
-        }
-
-        private void onSkinChanged()
-        {
-            // The legacy footer reads its textures from the skin at load time, so a skin
-            // change must drop and rebuild it. The generation bump cancels an in-flight load.
-            legacyFooterGeneration++;
-
-            if (legacyFooterContainer != null)
-            {
-                RemoveInternal(legacyFooterContainer, true);
-                legacyFooterContainer = null;
-                legacyFooter = null;
-            }
-
-            legacyFooterLoading = false;
-            updateLegacyFooter();
-        }
-
-        private void updateLegacyFooter()
-        {
-            // torii: el footer legacy se muestra cuando la pantalla lo permite Y (el stable song select
-            // esta prendido O el toggle standalone del footer esta prendido) Y no hay overlay activo.
-            // antes el gate era "hay un skin legacy activo", lo que mostraba el footer ignorando el toggle.
-            bool ownsChrome = allowLegacyFooterSkinning && ToriiStableUI.Footer(config);
-            bool active = ownsChrome && !Footer.HasActiveOverlay && Footer.State.Value == Visibility.Visible;
-
-            if (active)
-                ensureLegacyFooterLoaded();
-
-            legacyFooterContainer?.FadeTo(active ? 1 : 0, 120, Easing.OutQuint);
-
-            // Hand the default lazer footer chrome off to the legacy footer (or take it back).
-            Footer.SetDefaultChromeVisible(!ownsChrome);
-        }
-
-        private void ensureLegacyFooterLoaded()
-        {
-            if (legacyFooter != null || legacyFooterLoading)
-                return;
-
-            legacyFooterLoading = true;
-            int generation = legacyFooterGeneration;
-
-            var footer = new LegacyFooter
-            {
-                Anchor = Anchor.BottomLeft,
-                Origin = Anchor.BottomLeft,
-                RelativeSizeAxes = Axes.X,
-                // The legacy footer drives the real song-select actions via the default footer.
-                BackAction = () => BackButtonPressed?.Invoke(),
-                ModsAction = () =>
-                {
-                    if (screenTracker.LeadingScreen is Select.SongSelect songSelect)
-                        songSelect.ToggleModSelection();
-                    else
-                        Footer.TriggerFooterButton(0);
-                },
-                ModsRightClickAction = () =>
-                {
-                    if (screenTracker.LeadingScreen is Select.SongSelect songSelect)
-                        songSelect.ResetAllMods();
-                    else
-                        Footer.TriggerFooterButton(0);
-                },
-                RandomAction = () => Footer.TriggerFooterButton(1),
-                // el boton options abre el popup estilo stable del propio footer (las mismas
-                // acciones forward del song select que el menu contextual del carousel).
-                OptionsMenuItems = getStableOptionsMenuItems,
-                OptionsAction = () =>
-                {
-                    if (screenTracker.LeadingScreen is Select.SongSelect songSelect)
-                        songSelect.ToggleLegacyBeatmapOptions();
-                },
-            };
-
-            // Scale by height on viewports at least 4:3, matching the legacy song select header.
-            var container = new DrawSizePreservingFillContainer
-            {
-                RelativeSizeAxes = Axes.Both,
-                TargetDrawSize = new Vector2(1024, 768),
-                Alpha = 0,
-                Child = footer,
-            };
-
-            LoadComponentAsync(container, loaded =>
-            {
-                if (generation != legacyFooterGeneration)
-                {
-                    loaded.Dispose();
-                    return;
-                }
-
-                legacyFooter = footer;
-                legacyFooterContainer = loaded;
-                legacyFooterLoading = false;
-                AddInternal(loaded);
-                updateLegacyFooter();
-            });
-        }
-
-        private osu.Framework.Graphics.UserInterface.MenuItem[] getStableOptionsMenuItems()
-        {
-            if (screenTracker.LeadingScreen is not Select.ISongSelect songSelect)
-                return Array.Empty<osu.Framework.Graphics.UserInterface.MenuItem>();
-
-            var beatmapInfo = beatmap.Value?.BeatmapInfo;
-
-            if (beatmapInfo == null)
-                return Array.Empty<osu.Framework.Graphics.UserInterface.MenuItem>();
-
-            return songSelect.GetForwardActions(beatmapInfo).Cast<osu.Framework.Graphics.UserInterface.MenuItem>().ToArray();
         }
 
         private void onScreenChanged(IScreen lastScreen, IScreen newScreen)
@@ -266,32 +103,15 @@ namespace osu.Game.Screens.Footer
         {
             var osuScreen = screenTracker.LeadingScreen as OsuScreen;
 
-            allowLegacyFooterSkinning = osuScreen != null
-                && footerContent.Value.Mode == ScreenFooterContent.FooterMode.Argon
-                && osuScreen.AllowLegacyFooterSkinning;
-            updateLegacyFooter();
-
             switch (footerContent.Value.Mode)
             {
                 case ScreenFooterContent.FooterMode.None:
-                    updateLegacyFooter();
                     Footer.SetButtons([], [], Direction.Vertical);
                     Footer.Hide();
                     BackButton.Hide();
-
-                    // A stable loading screen owns the whole viewport; do not animate outgoing chrome over it.
-                    if (screenTracker.LeadingScreen is Play.PlayerLoader { UsesLegacyPresentation: true })
-                    {
-                        Footer.FinishTransforms(true);
-                        Footer.Alpha = 0;
-                        BackButton.FinishTransforms(true);
-                        BackButton.Alpha = 0;
-                        legacyFooterContainer?.FadeOut();
-                    }
                     break;
 
                 case ScreenFooterContent.FooterMode.Legacy:
-                    updateLegacyFooter();
                     Footer.SetButtons([], [], Direction.Vertical);
                     Footer.Hide();
                     BackButton.State.Value = footerContent.Value.BackButton ? Visibility.Visible : Visibility.Hidden;
@@ -351,8 +171,6 @@ namespace osu.Game.Screens.Footer
         protected override void Dispose(bool isDisposing)
         {
             base.Dispose(isDisposing);
-
-            Footer.OverlayStateChanged -= updateLegacyFooter;
 
             screenTracker.Dispose();
         }

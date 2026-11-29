@@ -33,17 +33,15 @@ namespace osu.Game.Overlays.ToriiBriefing
         public Action? OnDismiss { get; set; }
 
         private readonly Bindable<bool> useV2ResultsScreen;
-        private readonly Bindable<bool> useLegacyResults;
         private readonly Bindable<bool> noticeSeen;
 
         private Container panel = null!;
         private Sample? samplePopIn;
         private Sample? samplePopOut;
 
-        public ToriiResultsNoticeOverlay(Bindable<bool> useV2ResultsScreen, Bindable<bool> useLegacyResults, Bindable<bool> noticeSeen)
+        public ToriiResultsNoticeOverlay(Bindable<bool> useV2ResultsScreen, Bindable<bool> noticeSeen)
         {
             this.useV2ResultsScreen = useV2ResultsScreen;
-            this.useLegacyResults = useLegacyResults;
             this.noticeSeen = noticeSeen;
 
             RelativeSizeAxes = Axes.Both;
@@ -131,7 +129,7 @@ namespace osu.Game.Overlays.ToriiBriefing
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
                     Colour = Color4.White.Opacity(BriefingTheme.InkSecondary),
-                    Text = "We're introducing a modern results screen featuring a refreshed layout, visual score metrics, expanded hit statistics, and quick access to leaderboards.\n\nPrefer the classic design or Torii Classic style? You can switch anytime in Settings or right here:",
+                    Text = "We're introducing a modern results screen featuring a refreshed layout, visual score metrics, expanded hit statistics, and quick access to leaderboards.\n\nPrefer the standard layout? You can switch anytime in Settings or right here:",
                 },
                 // Card for in-situ layout choices
                 new BriefingGlass
@@ -145,41 +143,12 @@ namespace osu.Game.Overlays.ToriiBriefing
                         RelativeSizeAxes = Axes.X,
                         AutoSizeAxes = Axes.Y,
                         Padding = new MarginPadding(BriefingTheme.SpacingMd),
-                        Child = new GridContainer
+                        Child = new ResultsLayoutChoiceButton(FontAwesome.Solid.LayerGroup, "Standard", BriefingTheme.AccentPink)
                         {
-                            RelativeSizeAxes = Axes.X,
-                            AutoSizeAxes = Axes.Y,
-                            RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
-                            ColumnDimensions = new[]
+                            Action = () =>
                             {
-                                new Dimension(GridSizeMode.Distributed),
-                                new Dimension(GridSizeMode.Absolute, 10),
-                                new Dimension(GridSizeMode.Distributed),
-                            },
-                            Content = new[]
-                            {
-                                new Drawable?[]
-                                {
-                                    new ResultsLayoutChoiceButton(FontAwesome.Solid.LayerGroup, "Classic", BriefingTheme.AccentPink)
-                                    {
-                                        Action = () =>
-                                        {
-                                            useV2ResultsScreen.Value = false;
-                                            useLegacyResults.Value = false;
-                                            dismiss();
-                                        }
-                                    },
-                                    null,
-                                    new ResultsLayoutChoiceButton(FontAwesome.Solid.History, "Torii Classic", BriefingTheme.AccentCyan)
-                                    {
-                                        Action = () =>
-                                        {
-                                            useLegacyResults.Value = true;
-                                            useV2ResultsScreen.Value = false;
-                                            dismiss();
-                                        }
-                                    },
-                                }
+                                useV2ResultsScreen.Value = false;
+                                dismiss();
                             }
                         },
                     },

@@ -103,7 +103,7 @@ namespace osu.Game.Overlays
         /// Chooses the control style of this panel. The choice is made once, when the panel is loaded.
         /// </summary>
         protected virtual ISettingsRenderer CreateRenderer(OsuConfigManager config)
-            => config != null && ToriiStableUI.Settings(config) ? StableSettingsRenderer.DEFAULT : LazerSettingsRenderer.DEFAULT;
+            => LazerSettingsRenderer.DEFAULT;
 
         private readonly SettingsFlyoutLayer flyoutLayer = new SettingsFlyoutLayer();
 

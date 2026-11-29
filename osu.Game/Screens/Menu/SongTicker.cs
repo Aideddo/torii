@@ -97,7 +97,7 @@ namespace osu.Game.Screens.Menu
         {
             base.LoadComplete();
 
-            legacyMenuEnabled = new BindableBool(config != null && ToriiStableUI.MainMenu(config));
+            legacyMenuEnabled = new BindableBool(false);
             legacyMenuEnabled?.BindValueChanged(e =>
             {
                 if (e.NewValue)

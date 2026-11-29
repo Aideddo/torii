@@ -98,23 +98,12 @@ namespace osu.Game.Screens.Play
 
         private TextFlowContainer playInfoText = null!;
 
-        /// <summary>
-        /// osu!stable's version of this screen, shown instead of the standard one when the legacy pause screen is enabled.
-        /// </summary>
-        private LegacyGameplayMenu? legacyMenu;
-        protected LegacyGameplayMenu? LegacyMenu => legacyEnabled.Value ? legacyMenu : null;
-        private readonly BindableBool legacyEnabled = new BindableBool();
         private Container modernContent = null!;
 
         /// <summary>
-        /// Whether this screen is shown after failing, which stable's version uses to drop its continue button.
+        /// Whether this screen is shown after failing.
         /// </summary>
         protected virtual bool IsFailScreen => false;
-
-        /// <summary>
-        /// Saves the failed score so that it can be played back from the legacy fail screen.
-        /// </summary>
-        protected virtual Func<Task<ScoreInfo>>? LegacySaveReplay => null;
 
         [Resolved]
         private GlobalActionContainer globalAction { get; set; } = null!;
@@ -131,7 +120,6 @@ namespace osu.Game.Screens.Play
             // wire a config manager. Falls back to "always single-click" if
             // missing — same behaviour as upstream osu!.
             confirmDangerousButtons = config?.GetBindable<bool>(OsuSetting.ToriiConfirmDangerousButtonsOnLongAttempts);
-            legacyEnabled.Value = config != null && ToriiStableUI.GameplayScreens(config);
 
             Children = new Drawable[]
             {
@@ -140,11 +128,9 @@ namespace osu.Game.Screens.Play
                     Looping = true,
                     Volume = { Value = 0 }
                 },
-                // the legacy screen reuses the standard one's buttons and actions without showing them.
                 modernContent = new Container
                 {
                     RelativeSizeAxes = Axes.Both,
-                    Alpha = legacyEnabled.Value ? 0 : 1,
                     Children = new Drawable[]
                     {
                         new Box
@@ -215,15 +201,6 @@ namespace osu.Game.Screens.Play
                 },
             };
 
-            Add(legacyMenu = new LegacyGameplayMenu(IsFailScreen,
-                OnResume == null ? null : () => actAndHide(OnResume),
-                OnRetry == null ? null : () => actAndHide(OnRetry),
-                OnQuit == null ? null : () => actAndHide(OnQuit),
-                LegacySaveReplay)
-            {
-                Alpha = legacyEnabled.Value ? 1 : 0,
-            });
-
             if (OnResume != null)
                 AddButton(GameplayMenuOverlayStrings.Continue, colours.Green, () => OnResume.Invoke());
 
@@ -271,13 +248,7 @@ namespace osu.Game.Screens.Play
 
         protected override void PopIn()
         {
-            if (LegacyMenu != null)
-            {
-                this.FadeIn();
-                LegacyMenu.Appear();
-            }
-            else
-                this.FadeIn(TRANSITION_DURATION, Easing.In);
+            this.FadeIn(TRANSITION_DURATION, Easing.In);
 
             updateInfoText();
 
@@ -286,14 +257,7 @@ namespace osu.Game.Screens.Play
 
         protected override void PopOut()
         {
-            if (LegacyMenu != null)
-            {
-                // stable fades its dim and overlay out over 800ms, while gameplay resumes beneath them.
-                LegacyMenu.Disappear();
-                this.Delay(800).FadeOut();
-            }
-            else
-                this.FadeOut(TRANSITION_DURATION, Easing.In);
+            this.FadeOut(TRANSITION_DURATION, Easing.In);
 
             stopPauseLoop();
         }
@@ -401,24 +365,6 @@ namespace osu.Game.Screens.Play
 
         public virtual bool OnPressed(KeyBindingPressEvent<GlobalAction> e)
         {
-            if (LegacyMenu != null)
-            {
-                switch (e.Action)
-                {
-                    case GlobalAction.SelectPrevious:
-                        LegacyMenu.PressKey(-1);
-                        return true;
-
-                    case GlobalAction.SelectNext:
-                        LegacyMenu.PressKey(1);
-                        return true;
-
-                    case GlobalAction.Select:
-                        LegacyMenu.PressKey(0);
-                        return true;
-                }
-            }
-
             switch (e.Action)
             {
                 case GlobalAction.SelectPrevious:
@@ -618,21 +564,6 @@ namespace osu.Game.Screens.Play
         protected override void LoadComplete()
         {
             base.LoadComplete();
-
-            legacyEnabled.BindValueChanged(_ =>
-            {
-                modernContent.FadeTo(legacyEnabled.Value ? 0 : 1);
-                legacyMenu!.FadeTo(legacyEnabled.Value ? 1 : 0);
-                InternalButtons.Deselect();
-
-                if (State.Value == Visibility.Visible)
-                {
-                    // Cancel a pending dismissal from the previous presentation without changing pause state.
-                    this.FadeIn();
-                    if (legacyEnabled.Value)
-                        legacyMenu!.Appear();
-                }
-            });
 
             // Schedule required because host.IsActive doesn't seem to always run on the update thread.
             windowActive.BindValueChanged(_ => Schedule(() => pauseLoop.VolumeTo(targetVolume, 1000, Easing.Out)));
