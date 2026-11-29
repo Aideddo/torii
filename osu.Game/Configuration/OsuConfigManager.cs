@@ -86,6 +86,11 @@ namespace osu.Game.Configuration
                         @"(?m)^(\s*UITheme\s*=\s*)StableUI(\s*)$",
                         "${1}LiquidGlass${2}");
 
+                    updated = System.Text.RegularExpressions.Regex.Replace(
+                        updated,
+                        @"(?m)^(\s*ResultsScreenStyle\s*=\s*)Legacy(\s*)$",
+                        "${1}Default${2}");
+
                     if (!string.Equals(content, updated, StringComparison.Ordinal))
                     {
                         using (Stream dst = storage.CreateFileSafely(TORII_CONFIG_FILENAME))
@@ -157,7 +162,8 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.ChatDisplayHeight, ChatOverlay.DEFAULT_HEIGHT, 0.2f, 1f, 0.01f);
 
             SetDefault(OsuSetting.BeatmapListingCardSize, BeatmapCardSize.Normal);
-            SetDefault(OsuSetting.BeatmapListingFeaturedArtistFilter, true);
+            // Torii: Featured Artists is ppy's licensing program and does not apply to Torii.
+            SetDefault(OsuSetting.BeatmapListingFeaturedArtistFilter, false);
             // torii: los mapas de aca y los generados con IA entran al listado como
             // cualquier otro; estos dos son para apagarlos, no para pedirlos.
             SetDefault(OsuSetting.BeatmapListingToriiFilter, true);

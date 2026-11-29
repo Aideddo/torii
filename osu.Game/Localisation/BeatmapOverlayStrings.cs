@@ -15,13 +15,9 @@ namespace osu.Game.Localisation
         public static LocalisableString UserContentDisclaimerHeader => new TranslatableString(getKey(@"user_content_disclaimer"), @"User content disclaimer");
 
         /// <summary>
-        /// "By turning off the &quot;Featured Artist&quot; filter, all user-uploaded content will be displayed.
-        ///
-        /// This includes content that may not be correctly licensed for use in Torii. Browse at your own risk."
+        /// "Community beatmaps are uploaded by independent users and are not endorsed by Torii. Browse at your own discretion."
         /// </summary>
-        public static LocalisableString UserContentDisclaimerDescription => new TranslatableString(getKey(@"by_turning_off_the_featured"), @"By turning off the ""Featured Artist"" filter, all user-uploaded content will be displayed.
-
-This includes content that may not be correctly licensed for use in Torii. Browse at your own risk.");
+        public static LocalisableString UserContentDisclaimerDescription => new TranslatableString(getKey(@"by_turning_off_the_featured"), @"Community beatmaps are uploaded by independent users and are not endorsed by Torii. Browse at your own discretion.");
 
         /// <summary>
         /// "I understand"
@@ -29,9 +25,9 @@ This includes content that may not be correctly licensed for use in Torii. Brows
         public static LocalisableString UserContentConfirmButtonText => new TranslatableString(getKey(@"understood"), @"I understand");
 
         /// <summary>
-        /// "Featured Artists are music artists who have licensed tracks for use in rhythm game beatmaps. For some Torii releases, we showcase only featured artist beatmaps to better support the surrounding ecosystem."
+        /// ""
         /// </summary>
-        public static LocalisableString FeaturedArtistsTooltip => new TranslatableString(getKey(@"featured_artists_disabled_tooltip"), @"Featured Artists are music artists who have licensed tracks for use in rhythm game beatmaps. For some Torii releases, we showcase only featured artist beatmaps to better support the surrounding ecosystem.");
+        public static LocalisableString FeaturedArtistsTooltip => new TranslatableString(getKey(@"featured_artists_disabled_tooltip"), @"");
 
         /// <summary>
         /// "Filtering by {0} requires an active {1}"

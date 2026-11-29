@@ -175,23 +175,39 @@ namespace osu.Game.Screens.Menu
                 // It might not be present in test projects for other rulesets.
                 bool osuRulesetPresent = rulesets.GetRuleset(0) != null;
 
-                if (!loadThemedIntro() && osuRulesetPresent)
+                try
                 {
-                    // if we detect that the theme track or beatmap is unavailable this is either first startup or things are in a bad state.
-                    // this could happen if a user has nuked their files store. for now, reimport to repair this.
-                    var import = beatmaps.Import(new ImportTask(game.Resources.GetStream($"Tracks/{BeatmapFile}"), BeatmapFile)).GetResultSafely();
+                    if (!loadThemedIntro() && osuRulesetPresent)
+                    {
+                        // if we detect that the theme track or beatmap is unavailable this is either first startup or things are in a bad state.
+                        // this could happen if a user has nuked their files store. for now, reimport to repair this.
+                        System.IO.Stream? introStream = game.Resources.GetStream($"Tracks/{BeatmapFile}");
 
-                    import?.PerformWrite(b => b.Protected = true);
+                        if (introStream != null)
+                        {
+                            var import = beatmaps.Import(new ImportTask(introStream, BeatmapFile)).GetResultSafely();
 
-                    loadThemedIntro();
+                            import?.PerformWrite(b => b.Protected = true);
+
+                            loadThemedIntro();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    osu.Framework.Logging.Logger.Error(ex, $"[Torii] Failed to load themed intro beatmap ({BeatmapFile}); continuing without intro beatmap.");
                 }
             }
 
             bool loadThemedIntro()
             {
                 string? expectedAudio = ExpectedToriiAudioFile;
-                var setInfo = expectedAudio != null
-                    ? beatmaps.QueryBeatmapSet(b => b.Protected && b.Files.Any(f => f.Filename == expectedAudio))
+                Live<BeatmapSetInfo>? setInfo = expectedAudio != null
+                    ? realm.Run(r => r.All<BeatmapSetInfo>()
+                                      .Where(b => b.Protected && !b.DeletePending)
+                                      .AsEnumerable()
+                                      .FirstOrDefault(b => b.Files.Any(f => string.Equals(f.Filename, expectedAudio, StringComparison.OrdinalIgnoreCase)))
+                                      ?.ToLive(realm))
                     : beatmaps.QueryBeatmapSet(b => b.Protected && b.Hash == BeatmapHash);
 
                 if (setInfo == null)

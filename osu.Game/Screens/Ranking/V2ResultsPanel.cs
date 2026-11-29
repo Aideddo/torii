@@ -857,7 +857,7 @@ namespace osu.Game.Screens.Ranking
             if (score.BeatmapInfo?.BeatmapSet is { OnlineID: > 0 } beatmapSet)
             {
                 metadataRequest = new GetBeatmapSetRequest(beatmapSet.OnlineID);
-                metadataRequest.Success += result => Schedule(() => featuredArtist.FadeTo(result.TrackId.HasValue ? 1 : 0, 150));
+                metadataRequest.Success += _ => Schedule(() => featuredArtist.FadeOut());
                 api.Queue(metadataRequest);
             }
 

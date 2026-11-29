@@ -174,11 +174,12 @@ namespace osu.Game.Overlays.BeatmapListing
 
         private partial class FeaturedArtistsTabItem : MultipleSelectionFilterTabItem, IHasTooltip
         {
-            private Bindable<bool> disclaimerShown = null!;
-
             public FeaturedArtistsTabItem()
                 : base(SearchGeneral.FeaturedArtists)
             {
+                // Torii: hide ppy's Featured Artists filter tab.
+                Alpha = 0;
+                AlwaysPresent = false;
             }
 
             [Resolved]
@@ -187,56 +188,23 @@ namespace osu.Game.Overlays.BeatmapListing
             [Resolved]
             private OsuConfigManager config { get; set; } = null!;
 
-            [Resolved]
-            private SessionStatics sessionStatics { get; set; } = null!;
-
-            [Resolved]
-            private IDialogOverlay? dialogOverlay { get; set; }
-
-            [Resolved]
-            private OsuGame? game { get; set; }
-
-            public LocalisableString TooltipText => BeatmapOverlayStrings.FeaturedArtistsTooltip;
+            public LocalisableString TooltipText => default;
 
             protected override void LoadComplete()
             {
                 base.LoadComplete();
 
-                config.BindWith(OsuSetting.BeatmapListingFeaturedArtistFilter, Active);
-                disclaimerShown = sessionStatics.GetBindable<bool>(Static.FeaturedArtistDisclaimerShownOnce);
-
-                // no need to show the disclaimer if the user already had it toggled off in config.
-                if (!Active.Value)
-                    disclaimerShown.Value = true;
-
-                if (game?.HideUnlicensedContent == true)
-                {
-                    Enabled.Value = false;
-                    Active.Disabled = true;
-                }
+                // Force off for existing users who had it persisted from upstream defaults.
+                config.SetValue(OsuSetting.BeatmapListingFeaturedArtistFilter, false);
+                Active.Value = false;
+                Enabled.Value = false;
+                Active.Disabled = true;
             }
 
             protected override Color4 ColourNormal => colours.Orange1;
             protected override Color4 ColourActive => colours.Orange2;
 
-            protected override bool OnClick(ClickEvent e)
-            {
-                if (!Enabled.Value)
-                    return true;
-
-                if (!disclaimerShown.Value && dialogOverlay != null)
-                {
-                    dialogOverlay.Push(new FeaturedArtistConfirmDialog(() =>
-                    {
-                        disclaimerShown.Value = true;
-                        base.OnClick(e);
-                    }));
-
-                    return true;
-                }
-
-                return base.OnClick(e);
-            }
+            protected override bool OnClick(ClickEvent e) => true;
         }
     }
 

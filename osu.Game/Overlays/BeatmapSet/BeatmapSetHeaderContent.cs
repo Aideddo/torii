@@ -331,12 +331,6 @@ namespace osu.Game.Overlays.BeatmapSet
 
                     artist.AddLink(artistText, LinkAction.SearchBeatmapSet, LocalisableString.Interpolate($@"artist=""""{artistSearchTerm}"""""));
 
-                    if (newBeatmapSet.TrackId != null)
-                    {
-                        artist.AddArbitraryDrawable(Empty().With(d => d.Width = 10));
-                        artist.AddArbitraryDrawable(new FeaturedArtistBeatmapBadge());
-                    }
-
                     updateExternalLink();
 
                     onlineStatusPill.FadeIn(500, Easing.OutQuint);
