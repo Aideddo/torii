@@ -101,6 +101,8 @@ namespace osu.Game.Online.API
         protected bool HasLogin => authentication.Token.Value != null || (!string.IsNullOrEmpty(ProvidedUsername) && !string.IsNullOrEmpty(password));
 
         private readonly CancellationTokenSource cancellationToken = new CancellationTokenSource();
+        private readonly AutoResetEvent wakeEvent = new AutoResetEvent(false);
+        private readonly ManualResetEventSlim connectingDoneEvent = new ManualResetEventSlim(true);
         private readonly Logger log;
 
         [CanBeNull]
@@ -252,7 +254,7 @@ namespace osu.Game.Online.API
                 if (!HasLogin)
                 {
                     state.Value = APIState.Offline;
-                    Thread.Sleep(50);
+                    wakeEvent.WaitOne(50);
                     continue;
                 }
 
@@ -265,7 +267,7 @@ namespace osu.Game.Online.API
 
                     if (state.Value != APIState.Online)
                     {
-                        Thread.Sleep(50);
+                        wakeEvent.WaitOne(50);
                         continue;
                     }
                 }
@@ -292,7 +294,7 @@ namespace osu.Game.Online.API
                 }
 
                 processQueuedRequests();
-                Thread.Sleep(50);
+                wakeEvent.WaitOne(50);
             }
         }
 
@@ -405,7 +407,7 @@ namespace osu.Game.Online.API
         /// no hay riesgo de saturarlo. Mas que esto no compra nada: lo que se gana es solapar la
         /// latencia, y con seis ya se solapa casi toda.
         /// </summary>
-        private const int max_concurrent_requests = 6;
+        private const int max_concurrent_requests = 12;
 
         private readonly SemaphoreSlim concurrencySemaphore = new SemaphoreSlim(max_concurrent_requests, max_concurrent_requests);
 
@@ -524,10 +526,10 @@ namespace osu.Game.Online.API
             // save the username at this point, if the user requested for it to be.
             config.SetValue(OsuSetting.Username, config.Get<bool>(OsuSetting.SaveUsername) ? ProvidedUsername : string.Empty);
 
-            // only check the liveness probe when actually connecting, and not when waiting for the second factor.
-            // `attemptConnect()` runs on a tight 50ms loop while waiting for the second factor,
-            // so probing during that time would result in a lot of traffic hitting the probe.
-            if (state.Value != APIState.RequiresSecondFactorAuth && !probeLiveness(out string reason))
+            // Torii: skip blocking liveness pre-probe on fresh interactive login and sub-profile switches
+            // so we don't burn an extra full RTT before /oauth/token or /me/. Outage probing still runs
+            // during APIState.Failing recovery and the 1-minute online keepalive check.
+            if (switchingProfile == null && state.Value == APIState.Failing && !probeLiveness(out string reason))
             {
                 triggerOutage(reason);
                 return;
@@ -649,17 +651,24 @@ namespace osu.Game.Online.API
                         {
                             state.Value = APIState.Failing;
                         }
+
+                        connectingDoneEvent.Set();
                     };
 
                     userReq.Success += me =>
                     {
                         Debug.Assert(ThreadSafety.IsUpdateThread);
-                        if (connectingIdentityVersion != identityVersion) return;
+                        if (connectingIdentityVersion != identityVersion)
+                        {
+                            connectingDoneEvent.Set();
+                            return;
+                        }
 
                         if (switchingProfile != null && me.Id != switchingProfile.ProfileUserId)
                         {
                             LastLoginError = new InvalidOperationException("The server returned a different player profile. Sign in again before playing.");
                             Logout();
+                            connectingDoneEvent.Set();
                             return;
                         }
 
@@ -670,11 +679,16 @@ namespace osu.Game.Online.API
                         livenessStopwatch.Restart();
                         failureCount = 0;
                         completeProfileSwitch();
+                        connectingDoneEvent.Set();
+                        wakeEvent.Set();
                     };
+
+                    connectingDoneEvent.Reset();
 
                     if (!handleRequest(userReq))
                     {
                         state.Value = APIState.Failing;
+                        connectingDoneEvent.Set();
                         return;
                     }
 
@@ -686,7 +700,7 @@ namespace osu.Game.Online.API
             // Without this, we will end up circulating this Connecting loop multiple times and queueing up many web requests
             // before actually going online.
             while (State.Value == APIState.Connecting && connectingIdentityVersion == identityVersion && !cancellationToken.IsCancellationRequested)
-                Thread.Sleep(500);
+                connectingDoneEvent.Wait(500);
         }
 
         public void Perform(APIRequest request)
@@ -713,6 +727,7 @@ namespace osu.Game.Online.API
             ProvidedUsername = username;
             this.password = password;
             restrictionCheckInProgress = false;
+            wakeEvent.Set();
         }
 
         public void AuthenticateSecondFactor(string code)
@@ -720,6 +735,7 @@ namespace osu.Game.Online.API
             Debug.Assert(State.Value == APIState.RequiresSecondFactorAuth);
 
             SecondFactorCode = code;
+            wakeEvent.Set();
         }
 
         public IHubClientConnector GetHubConnector(string clientName, string endpoint) =>
@@ -924,6 +940,8 @@ namespace osu.Game.Online.API
 
                 queue.Enqueue(request);
             }
+
+            wakeEvent.Set();
         }
 
         private void flushQueue(bool failOldRequests = true)
@@ -987,6 +1005,8 @@ namespace osu.Game.Online.API
 
                 state.Value = APIState.Offline;
                 flushQueue();
+                connectingDoneEvent.Set();
+                wakeEvent.Set();
             }
         }
 
@@ -1060,6 +1080,7 @@ namespace osu.Game.Online.API
                     };
                     state.Value = APIState.Connecting;
                     flushQueue();
+                    wakeEvent.Set();
                 }
                 Scheduler.AddDelayed(() =>
                 {
@@ -1077,6 +1098,8 @@ namespace osu.Game.Online.API
 
             flushQueue();
             cancellationToken.Cancel();
+            connectingDoneEvent.Set();
+            wakeEvent.Set();
         }
 
         internal class WebRequestFlushedException : Exception

@@ -27,7 +27,7 @@ env:
   # ships with the framework via nuget.org — no extra fork to clone/pack,
   # so restore resolves everything straight from nuget.org.
   FRAMEWORK_REPOSITORY: 'ShikkesoraSIM/torii-framework'
-  FRAMEWORK_REF: 'e8541d7bc277095be459d1833e79989ba44f6a9b'
+  FRAMEWORK_REF: 'e89c4cea8ecc59889abcdb890f2b7954925c95e1'
   RESOURCES_REPOSITORY: 'ShikkesoraSIM/torii-assets'
   RESOURCES_REF: 'b6e4cee3b17e4e61d1e2bdbbab5cb4e9c8e6d19c'
 
