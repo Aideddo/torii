@@ -351,12 +351,19 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.ToriiKeyDebounceEnabled, false);
             SetDefault(OsuSetting.ToriiKeyDebounceThresholdMs, 15.0, 1.0, 50.0);
 
-            // torii: render de replays a video via o!rdr (panel de la results screen).
-            // el panel recuerda lo ultimo elegido; la key de o!rdr vive solo en el server.
+            // torii: render de replays a video local con Torii.ReplayRenderer (panel de la results screen).
             SetDefault(OsuSetting.ToriiRenderResolution, "1280x720");
             SetDefault(OsuSetting.ToriiRenderSkin, "default");
             SetDefault(OsuSetting.ToriiRenderMotionBlur, false);
             SetDefault(OsuSetting.ToriiRenderShare, true);
+            SetDefault(OsuSetting.ToriiRenderFps, 60);
+            SetDefault(OsuSetting.ToriiRenderShowHud, true);
+            SetDefault(OsuSetting.ToriiRenderShowCosmetics, true);
+            SetDefault(OsuSetting.ToriiRenderAura, "profile");
+            SetDefault(OsuSetting.ToriiRenderNameColour, "profile");
+            SetDefault(OsuSetting.ToriiRenderCursorTrail, string.Empty);
+            SetDefault(OsuSetting.ToriiOrdrResolution, "1280x720");
+            SetDefault(OsuSetting.ToriiOrdrSkin, "default");
 
             // torii: auto-esconder la toolbar. aparece al llevar el mouse bien arriba y se va sola tras
             // un ratito. pensado para el legacy song select (toolbar abajo = experiencia 16:9 completa).
@@ -795,6 +802,14 @@ namespace osu.Game.Configuration
         ToriiRenderSkin,
         ToriiRenderMotionBlur,
         ToriiRenderShare,
+        ToriiRenderFps,
+        ToriiRenderShowHud,
+        ToriiRenderShowCosmetics,
+        ToriiRenderAura,
+        ToriiRenderNameColour,
+        ToriiRenderCursorTrail,
+        ToriiOrdrResolution,
+        ToriiOrdrSkin,
         ToriiAutoHideToolbar,
         ToriiToolbarHintShown,
         ToriiStablePromoShown,

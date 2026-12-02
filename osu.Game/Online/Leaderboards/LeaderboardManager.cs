@@ -48,6 +48,22 @@ namespace osu.Game.Online.Leaderboards
         private RulesetStore rulesets { get; set; } = null!;
 
         /// <summary>
+        /// Populates the leaderboard directly from pre-fetched scores (used by Torii's offline replay renderer).
+        /// </summary>
+        public void SeedOnlineScores(LeaderboardScores seededScores)
+        {
+            if (!ThreadSafety.IsUpdateThread)
+                throw new InvalidOperationException($@"{nameof(SeedOnlineScores)} must be called from the update thread.");
+
+            localScoreSubscription?.Dispose();
+            beatmapUpdateSubscription?.Dispose();
+            beatmapUpdateSubscription = null;
+            inFlightOnlineRequest?.Cancel();
+            inFlightOnlineRequest = null;
+            scores.Value = seededScores;
+        }
+
+        /// <summary>
         /// Fetch leaderboard content with the new criteria specified in the background.
         /// On completion, <see cref="Scores"/> will be updated with the results from this call (unless a more recent call with a different criteria has completed).
         /// </summary>

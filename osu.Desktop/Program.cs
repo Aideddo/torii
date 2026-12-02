@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using osu.Desktop.LegacyIpc;
+using osu.Desktop.ReplayRender;
 using osu.Desktop.Windows;
 using osu.Framework;
 using osu.Framework.Development;
@@ -355,10 +356,35 @@ namespace osu.Desktop
         private static LegacyTcpIpcProvider? legacyIpc;
 
         private static bool isFirstRun;
+        private static bool isRenderWorkerProcess;
+
+        private static void logFatalRenderWorkerError(string context, Exception ex)
+        {
+            if (isRenderWorkerProcess)
+                Console.Error.WriteLine($"[{DateTime.UtcNow:O}] {context}: {ex}");
+        }
 
         [STAThread]
         public static void Main(string[] args)
         {
+            isRenderWorkerProcess = Array.IndexOf(args, "--render-job") >= 0;
+
+            if (isRenderWorkerProcess)
+            {
+                AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                {
+                    if (e.ExceptionObject is Exception ex)
+                        logFatalRenderWorkerError("Unhandled AppDomain Exception", ex);
+                };
+
+                int renderJobIdx = Array.IndexOf(args, "--render-job");
+                if (renderJobIdx >= 0 && renderJobIdx + 1 < args.Length)
+                {
+                    Environment.ExitCode = ReplayRenderRunner.RunJobFile(args[renderJobIdx + 1]);
+                    return;
+                }
+            }
+
             // IMPORTANT DON'T IGNORE: For general sanity, velopack's setup needs to run before anything else.
             // This has bitten us in the rear before (bricked updater), and although the underlying issue from
             // last time has been fixed, let's not tempt fate.
