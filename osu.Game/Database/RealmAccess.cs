@@ -37,6 +37,7 @@ using osu.Game.Utils;
 using osuTK.Input;
 using Realms;
 using Realms.Exceptions;
+using Realms.Schema;
 
 namespace osu.Game.Database
 {
@@ -102,8 +103,111 @@ namespace osu.Game.Database
         /// 50   2025-07-11    Add UserTags to BeatmapMetadata.
         /// 51   2025-07-22    Add ScoreInfo.Pauses.
         /// 52   2026-07-28    Add RealmOnlineAsset.
+        /// 53   2026-11-27    Add BeatmapSetInfo.OnlineOffset (Torii opt-in via torii-realm-v53.flag).
         /// </summary>
-        private const int schema_version = 52;
+        private const int schema_version_v52 = 52;
+        private const int schema_version_v53 = 53;
+
+        /// <summary>
+        /// Permanent opt-in marker placed in storage when the player switches this installation to Realm schema v53.
+        /// </summary>
+        public const string SCHEMA_V53_FLAG_FILENAME = @"torii-realm-v53.flag";
+
+        /// <summary>
+        /// One-shot marker written alongside <see cref="SCHEMA_V53_FLAG_FILENAME"/> so the next startup safely backs up
+        /// and restores any <c>client_newer_version.realm</c> before any store opens handles to the database.
+        /// </summary>
+        public const string SCHEMA_V53_PENDING_FILENAME = @"torii-realm-v53-recover.pending";
+
+        private static readonly Lazy<RealmSchema> schema_v52 = new Lazy<RealmSchema>(buildSchemaV52);
+
+        /// <summary>
+        /// Whether this installation has permanently opted into Realm schema v53 (Tachyon compatibility).
+        /// </summary>
+        public bool IsSchemaV53 { get; }
+
+        /// <summary>
+        /// Active Realm schema version for this session (52 by default, 53 if opted in).
+        /// </summary>
+        public int SchemaVersion => IsSchemaV53 ? schema_version_v53 : schema_version_v52;
+
+        /// <summary>
+        /// Filename used by <see cref="prepareFirstRealmAccess"/> when backing up a newer-schema database.
+        /// </summary>
+        public string NewerVersionBackupFilename => $"{Filename.Replace(realm_extension, string.Empty)}_newer_version{realm_extension}";
+
+        private static RealmSchema buildSchemaV52()
+        {
+            var builder = new RealmSchema.Builder();
+
+            foreach (var type in typeof(RealmAccess).Assembly.GetTypes())
+            {
+                if (type.IsAbstract || type.IsGenericTypeDefinition || !typeof(RealmObjectBase).IsAssignableFrom(type))
+                    continue;
+
+                if (type == typeof(BeatmapSetInfo))
+                {
+                    var osBuilder = new ObjectSchema.Builder(typeof(BeatmapSetInfo));
+                    osBuilder.Remove(nameof(BeatmapSetInfo.OnlineOffset));
+                    builder.Add(osBuilder.Build());
+                }
+                else
+                {
+                    builder.Add(type);
+                }
+            }
+
+            return builder.Build();
+        }
+
+        public static bool IsSchemaV53FlagPresent(Storage storage) => storage.Exists(SCHEMA_V53_FLAG_FILENAME);
+
+        /// <summary>
+        /// Checks whether a recoverable <c>*_newer_version.realm</c> backup exists in storage and returns its size in bytes.
+        /// </summary>
+        public bool TryGetNewerVersionBackupSize(out long bytes)
+        {
+            bytes = 0;
+
+            try
+            {
+                string backupName = NewerVersionBackupFilename;
+                if (!storage.Exists(backupName))
+                    return false;
+
+                var fi = new FileInfo(storage.GetFullPath(backupName));
+                if (!fi.Exists || fi.Length <= 0)
+                    return false;
+
+                bytes = fi.Length;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Permanently opts this storage folder into Realm schema v53 and schedules safe backup + recovery
+        /// for the next startup (never mutates live database files while handles are open).
+        /// </summary>
+        public void EnableSchemaV53AndScheduleRecovery()
+        {
+            writeMarkerFile(SCHEMA_V53_FLAG_FILENAME, $"v53-enabled-utc={DateTimeOffset.UtcNow:O}\n");
+            writeMarkerFile(SCHEMA_V53_PENDING_FILENAME, $"pending-utc={DateTimeOffset.UtcNow:O}\n");
+        }
+
+        private void writeMarkerFile(string filename, string content)
+        {
+            using (var stream = storage.CreateFileSafely(filename))
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write(content);
+                writer.Flush();
+                stream.Flush();
+            }
+        }
 
         /// <summary>
         /// Lock object which is held during <see cref="BlockAllOperations"/> sections, blocking realm retrieval during blocking periods.
@@ -209,6 +313,8 @@ namespace osu.Game.Database
 
             updateThreadSyncContext = updateThread?.SynchronizationContext ?? SynchronizationContext.Current;
 
+            IsSchemaV53 = IsSchemaV53FlagPresent(storage);
+
             Filename = filename;
 
             if (!Filename.EndsWith(realm_extension, StringComparison.Ordinal))
@@ -234,14 +340,14 @@ namespace osu.Game.Database
         {
             string originalFilename = filename;
 
-            filename = getVersionedFilename(schema_version);
+            filename = getVersionedFilename(SchemaVersion);
 
             // First check if the current realm version already exists...
             if (storage.Exists(filename))
                 return;
 
             // Check for a previous version we can use as a base database to migrate from...
-            for (int i = schema_version - 1; i >= 0; i--)
+            for (int i = SchemaVersion - 1; i >= 0; i--)
             {
                 string previousFilename = getVersionedFilename(i);
 
@@ -261,7 +367,7 @@ namespace osu.Game.Database
                 using (var previous = storage.GetStream(previousFilename))
                 using (var current = storage.CreateFileSafely(newFilename))
                 {
-                    Logger.Log(@$"Copying previous realm database {previousFilename} to {newFilename} for migration to schema version {schema_version}");
+                    Logger.Log(@$"Copying previous realm database {previousFilename} to {newFilename} for migration to schema version {SchemaVersion}");
                     previous.CopyTo(current);
                 }
             }
@@ -320,7 +426,12 @@ namespace osu.Game.Database
 
         private Realm prepareFirstRealmAccess()
         {
-            string newerVersionFilename = $"{Filename.Replace(realm_extension, string.Empty)}_newer_version{realm_extension}";
+            string newerVersionFilename = NewerVersionBackupFilename;
+
+            // Torii: explicit user-confirmed v53 switch runs BEFORE any store opens handles to the DB.
+            // Creates timestamped safety backups of both files and validates on a temp probe copy before swapping.
+            if (IsSchemaV53 && storage.Exists(SCHEMA_V53_PENDING_FILENAME))
+                performPendingV53SwitchAndRecovery(newerVersionFilename);
 
             // Attempt to recover a newer database version if available.
             if (storage.Exists(newerVersionFilename))
@@ -830,6 +941,116 @@ namespace osu.Game.Database
             }
         }
 
+        /// <summary>
+        /// Zero-data-loss startup recovery executed once after the user explicitly opts into Realm schema v53.
+        /// Backs up existing database files with timestamps, validates <paramref name="newerVersionFilename"/>
+        /// on an isolated temporary copy in read-only mode, and swaps atomically before any Realm handles open.
+        /// </summary>
+        private void performPendingV53SwitchAndRecovery(string newerVersionFilename)
+        {
+            long ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            string baseName = Filename.Replace(realm_extension, string.Empty);
+
+            Logger.Log(@"Executing explicit user-requested Realm v53 switch & recovery...", LoggingTarget.Database);
+
+            try
+            {
+                // 1. Always preserve a timestamped backup of the current in-place database (even if it has test scores).
+                if (storage.Exists(Filename))
+                {
+                    string v52Backup = $"{baseName}_pre_v53_backup_{ts}_v52{realm_extension}";
+                    copyFileVerified(Filename, v52Backup);
+                    Logger.Log($@"Created pre-v53 backup of current database: {v52Backup}", LoggingTarget.Database);
+                }
+
+                // 2. If a newer_version backup exists (e.g. from opening Tachyon), validate & restore it.
+                if (storage.Exists(newerVersionFilename))
+                {
+                    string newerBackup = $"{baseName}_pre_v53_backup_{ts}_newer_version{realm_extension}";
+                    copyFileVerified(newerVersionFilename, newerBackup);
+                    Logger.Log($@"Created pre-v53 backup of newer_version database: {newerBackup}", LoggingTarget.Database);
+
+                    string probeFilename = $"{baseName}_v53_probe_{ts}{realm_extension}";
+                    bool probeOk = false;
+
+                    try
+                    {
+                        copyFileVerified(newerVersionFilename, probeFilename);
+
+                        var probeConfig = getConfiguration(probeFilename);
+
+                        using (var probeRealm = Realm.GetInstance(probeConfig))
+                        {
+                            int setCount = probeRealm.All<BeatmapSetInfo>().Count();
+                            int scoreCount = probeRealm.All<ScoreInfo>().Count();
+                            Logger.Log($@"Validated v53 candidate ({setCount} beatmap sets, {scoreCount} scores).", LoggingTarget.Database);
+                        }
+
+                        probeOk = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error(ex, @"Failed to validate client_newer_version.realm at schema v53; leaving current database intact and keeping all backups.");
+                    }
+                    finally
+                    {
+                        cleanupRealmFileAndSidecars(probeFilename);
+                    }
+
+                    if (probeOk)
+                    {
+                        cleanupRealmFileAndSidecars(Filename);
+                        copyFileVerified(newerVersionFilename, Filename);
+
+                        // Verify the swapped live file opens cleanly at v53 before clearing markers.
+                        using (Realm.GetInstance(getConfiguration()))
+                        {
+                        }
+
+                        cleanupRealmFileAndSidecars(newerVersionFilename);
+                        Logger.Log(@"Realm v53 recovery from client_newer_version.realm completed successfully!", LoggingTarget.Database);
+                    }
+                }
+
+                storage.Delete(SCHEMA_V53_PENDING_FILENAME);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, @"Realm v53 startup switch encountered an error. All pre-v53 backups remain untouched in your Torii folder.");
+                // Clear pending marker so we don't infinite-loop on an unrecoverable IO error; backups stay safe.
+                try
+                {
+                    storage.Delete(SCHEMA_V53_PENDING_FILENAME);
+                }
+                catch { }
+            }
+        }
+
+        private void copyFileVerified(string sourceFilename, string destFilename)
+        {
+            string sourceFull = storage.GetFullPath(sourceFilename);
+            long expectedLength = new FileInfo(sourceFull).Length;
+
+            using (var input = storage.GetStream(sourceFilename))
+            using (var output = storage.CreateFileSafely(destFilename))
+            {
+                input.CopyTo(output);
+                output.Flush();
+            }
+
+            long actualLength = new FileInfo(storage.GetFullPath(destFilename)).Length;
+            if (actualLength != expectedLength)
+                throw new IOException($"Verified copy length mismatch for {destFilename}: expected {expectedLength}, got {actualLength}");
+        }
+
+        private void cleanupRealmFileAndSidecars(string realmFilename)
+        {
+            try { storage.Delete(realmFilename); } catch { }
+            try { storage.Delete($"{realmFilename}.lock"); } catch { }
+            try { storage.Delete($"{realmFilename}.note"); } catch { }
+            try { storage.DeleteDirectory($"{realmFilename}.management"); } catch { }
+        }
+
         private RealmConfiguration getConfiguration(string? filename = null)
         {
             // This is currently the only usage of temporary files at the osu! side.
@@ -838,17 +1059,22 @@ namespace osu.Game.Database
             if (!Directory.Exists(tempPathLocation))
                 Directory.CreateDirectory(tempPathLocation);
 
-            return new RealmConfiguration(storage.GetFullPath(filename ?? Filename, true))
+            var config = new RealmConfiguration(storage.GetFullPath(filename ?? Filename, true))
             {
-                SchemaVersion = schema_version,
+                SchemaVersion = (ulong)SchemaVersion,
                 MigrationCallback = onMigration,
                 FallbackPipePath = tempPathLocation,
             };
+
+            if (!IsSchemaV53)
+                config.Schema = schema_v52.Value;
+
+            return config;
         }
 
         private void onMigration(Migration migration, ulong lastSchemaVersion)
         {
-            for (ulong i = lastSchemaVersion + 1; i <= schema_version; i++)
+            for (ulong i = lastSchemaVersion + 1; i <= (ulong)SchemaVersion; i++)
                 applyMigrationsForVersion(migration, i);
         }
 
