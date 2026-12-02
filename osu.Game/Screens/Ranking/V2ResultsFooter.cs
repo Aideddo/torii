@@ -87,6 +87,9 @@ namespace osu.Game.Screens.Ranking
         private ReplayRenderOverlay? renderOverlay { get; set; }
 
         [Resolved(canBeNull: true)]
+        private OrdrReplayRenderOverlay? ordrRenderOverlay { get; set; }
+
+        [Resolved(canBeNull: true)]
         private ScoreNoteOverlay? noteOverlay { get; set; }
 
         [Resolved(canBeNull: true)]
@@ -145,6 +148,7 @@ namespace osu.Game.Screens.Ranking
                     watchReplay,
                     () => replayState.Value,
                     renderOverlay,
+                    ordrRenderOverlay,
                     noteOverlay,
                     api)
                 {
@@ -293,6 +297,7 @@ namespace osu.Game.Screens.Ranking
             private readonly Action watchReplayAction;
             private readonly Func<DownloadState> getReplayState;
             private readonly ReplayRenderOverlay? renderOverlay;
+            private readonly OrdrReplayRenderOverlay? ordrRenderOverlay;
             private readonly ScoreNoteOverlay? noteOverlay;
             private readonly IAPIProvider? api;
 
@@ -301,6 +306,7 @@ namespace osu.Game.Screens.Ranking
                 Action watchReplayAction,
                 Func<DownloadState> getReplayState,
                 ReplayRenderOverlay? renderOverlay,
+                OrdrReplayRenderOverlay? ordrRenderOverlay,
                 ScoreNoteOverlay? noteOverlay,
                 IAPIProvider? api)
             {
@@ -308,13 +314,14 @@ namespace osu.Game.Screens.Ranking
                 this.watchReplayAction = watchReplayAction;
                 this.getReplayState = getReplayState;
                 this.renderOverlay = renderOverlay;
+                this.ordrRenderOverlay = ordrRenderOverlay;
                 this.noteOverlay = noteOverlay;
                 this.api = api;
 
                 Action = this.ShowPopover;
             }
 
-            public Popover GetPopover() => new ReplayOptionsPopover(this, getScore(), watchReplayAction, getReplayState(), renderOverlay, noteOverlay, api);
+            public Popover GetPopover() => new ReplayOptionsPopover(this, getScore(), watchReplayAction, getReplayState(), renderOverlay, ordrRenderOverlay, noteOverlay, api);
         }
 
         public partial class ReplayOptionsPopover : OsuPopover
@@ -327,14 +334,16 @@ namespace osu.Game.Screens.Ranking
                 Action watchReplayAction,
                 DownloadState replayState,
                 ReplayRenderOverlay? renderOverlay,
+                OrdrReplayRenderOverlay? ordrRenderOverlay,
                 ScoreNoteOverlay? noteOverlay,
                 IAPIProvider? api)
             {
                 this.button = button;
 
                 bool isOwnScore = score?.OnlineID > 0 && score.UserID == api?.LocalUser.Value?.Id;
-                bool isRenderable = score?.OnlineID > 0;
                 bool canWatch = score != null && (replayState == DownloadState.LocallyAvailable || score.HasOnlineReplay);
+                bool isRenderable = canWatch || score?.OnlineID > 0 || score?.Files.Count > 0;
+                bool isIssouRenderable = score?.OnlineID > 0 && api?.IsLoggedIn == true;
 
                 Content.Padding = new MarginPadding(6);
 
@@ -355,7 +364,7 @@ namespace osu.Game.Screens.Ranking
                             Enabled = { Value = canWatch },
                             TooltipText = canWatch ? "Watch this replay" : ResultsScreenStrings.ReplayUnavailable,
                         },
-                        new ReplayOptionButton("Render video (o!rdr)", FontAwesome.Solid.Video, Color4Extensions.FromHex("#EB5068"))
+                        new ReplayOptionButton("Render locally", FontAwesome.Solid.Video, Color4Extensions.FromHex("#EB5068"))
                         {
                             Action = () =>
                             {
@@ -364,7 +373,20 @@ namespace osu.Game.Screens.Ranking
                                     renderOverlay?.ShowFor(score);
                             },
                             Enabled = { Value = isRenderable },
-                            TooltipText = isRenderable ? "Render replay to video via o!rdr" : "Replay must be submitted online to render",
+                            TooltipText = isRenderable ? "Save replay & render to video locally" : ResultsScreenStrings.ReplayUnavailable,
+                        },
+                        new ReplayOptionButton("Render with issou", FontAwesome.Solid.CloudUploadAlt, Color4Extensions.FromHex("#E85A9B"))
+                        {
+                            Action = () =>
+                            {
+                                this.HidePopover();
+                                if (isIssouRenderable && score != null)
+                                    ordrRenderOverlay?.ShowFor(score);
+                            },
+                            Enabled = { Value = isIssouRenderable },
+                            TooltipText = isIssouRenderable
+                                ? "Render replay remotely via o!rdr (issou.best)"
+                                : (score?.OnlineID > 0 ? "Sign in to render with issou" : "Replay must be submitted online to render with issou"),
                         },
                         new ReplayOptionButton("Add note / comment", FontAwesome.Solid.CommentDots, Color4Extensions.FromHex("#5AA0F5"))
                         {
@@ -388,7 +410,7 @@ namespace osu.Game.Screens.Ranking
             }
         }
 
-        private partial class ReplayOptionButton : OsuButton, IHasTooltip
+        internal partial class ReplayOptionButton : OsuButton, IHasTooltip
         {
             public IconUsage Icon { get; }
             public Color4 Accent { get; }
