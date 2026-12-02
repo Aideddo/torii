@@ -346,6 +346,13 @@ namespace osu.Game.Overlays.Toolbar
             base.LoadComplete();
 
             rulesetSelector.Current.BindTo(ruleset);
+            bool rulesetTelemetryReady = false;
+            rulesetSelector.Current.BindValueChanged(e =>
+            {
+                if (rulesetTelemetryReady && e.NewValue != null)
+                    Online.ToriiUxTelemetry.RecordSlug("toolbar.ruleset.", e.NewValue.ShortName);
+            });
+            rulesetTelemetryReady = true;
         }
 
         public partial class ToolbarBackground : Container

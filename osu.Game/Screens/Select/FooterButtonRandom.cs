@@ -85,10 +85,12 @@ namespace osu.Game.Screens.Select
 
                     persistentText.FadeInFromZero(fade_time, Easing.In);
 
+                    Online.ToriiUxTelemetry.Record("ss.footer.random_rewind");
                     PreviousRandom?.Invoke();
                 }
                 else
                 {
+                    Online.ToriiUxTelemetry.Record("ss.footer.random");
                     NextRandom?.Invoke();
                 }
             };

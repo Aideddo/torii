@@ -755,6 +755,7 @@ namespace osu.Game.Screens.Select
             if (Beatmap.IsDefault)
                 return;
 
+            Online.ToriiUxTelemetry.Record("ss.play.start");
             startAction();
         }
 
@@ -931,6 +932,9 @@ namespace osu.Game.Screens.Select
 
         private void onArrivingAtScreen()
         {
+            Online.ToriiUxTelemetry.Record("ss.enter");
+            Online.ToriiUxTelemetry.Record(legacyUi.Value ? "ss.enter.classic" : "ss.enter.modern");
+
             if (panelBackdrop != null && !activePanelBackdropRegistered)
             {
                 activePanelBackdropRegistered = true;
@@ -1632,12 +1636,18 @@ namespace osu.Game.Screens.Select
 
         public void ScopeToBeatmapSet(BeatmapSetInfo beatmapSet)
         {
+            Online.ToriiUxTelemetry.Record("ss.scoped_set.enter");
             beforeScopedSelection = carousel.CurrentGroupedBeatmap;
 
             scopedBeatmapSet.Value = beatmapSet;
         }
 
-        public void UnscopeBeatmapSet() => unscopeBeatmapSet(restorePreviousSelection: true);
+        public void UnscopeBeatmapSet()
+        {
+            if (scopedBeatmapSet.Value != null)
+                Online.ToriiUxTelemetry.Record("ss.scoped_set.clear");
+            unscopeBeatmapSet(restorePreviousSelection: true);
+        }
 
         private void unscopeBeatmapSet(bool restorePreviousSelection)
         {
@@ -1673,6 +1683,7 @@ namespace osu.Game.Screens.Select
 
         public void ToggleModSelection()
         {
+            Online.ToriiUxTelemetry.Record("ss.footer.mods");
             modSelectOverlay.ToggleVisibility();
         }
 

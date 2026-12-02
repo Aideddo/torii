@@ -379,7 +379,14 @@ namespace osu.Game.Overlays.Cosmetics
                 updateEquippedText();
             }
 
-            tabs.Current.BindValueChanged(_ => rebuildCards(), true);
+            bool storeTabsInitialised = false;
+            tabs.Current.BindValueChanged(e =>
+            {
+                rebuildCards();
+                if (storeTabsInitialised && State.Value == Visibility.Visible)
+                    Online.ToriiUxTelemetry.RecordSlug("store.tab.", e.NewValue.ToString());
+            }, true);
+            storeTabsInitialised = true;
         }
 
         protected override void Dispose(bool isDisposing)
@@ -782,6 +789,9 @@ namespace osu.Game.Overlays.Cosmetics
 
         private void setSelectedCard(IStoreCard card, string id)
         {
+            if (State.Value == Visibility.Visible && selectedId != id && !string.IsNullOrEmpty(id))
+                Online.ToriiUxTelemetry.Record("store.item_select");
+
             selectedId = id;
 
             if (selectedCard != null && !ReferenceEquals(selectedCard, card))
@@ -858,7 +868,11 @@ namespace osu.Game.Overlays.Cosmetics
         {
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
-            Action = () => redeemOverlay?.Show(),
+            Action = () =>
+            {
+                Online.ToriiUxTelemetry.Record("store.redeem_click");
+                redeemOverlay?.Show();
+            },
         };
 
         // Server-confirmed admin: either the stock is_admin flag OR membership of
@@ -892,6 +906,7 @@ namespace osu.Game.Overlays.Cosmetics
 
         protected override void PopIn()
         {
+            Online.ToriiUxTelemetry.Record("store.open");
             this.FadeIn(BriefingTheme.HoverDuration, Easing.OutQuint);
             mainPanel.ScaleTo(0.94f).ScaleTo(1f, BriefingTheme.EntranceDuration, Easing.OutBack)
                      .MoveToY(20).MoveToY(0, BriefingTheme.EntranceDuration, Easing.OutQuint);
@@ -963,6 +978,8 @@ namespace osu.Game.Overlays.Cosmetics
         {
             if (api?.IsLoggedIn != true || string.IsNullOrEmpty(cosmeticId))
                 return;
+
+            Online.ToriiUxTelemetry.Record("store.purchase");
 
             // The Buy that triggered this already bumped the epoch + deducted
             // optimistically. Capture it so a slow purchase response can't revert a

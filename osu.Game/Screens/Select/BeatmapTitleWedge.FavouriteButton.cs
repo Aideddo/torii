@@ -146,7 +146,11 @@ namespace osu.Game.Screens.Select
                         Blending = BlendingParameters.Additive,
                     },
                 });
-                Action = toggleFavourite;
+                Action = () =>
+                {
+                    Online.ToriiUxTelemetry.Record("ss.title.favourite");
+                    toggleFavourite();
+                };
             }
 
             protected override void LoadComplete()

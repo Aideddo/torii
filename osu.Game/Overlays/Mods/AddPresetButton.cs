@@ -58,7 +58,10 @@ namespace osu.Game.Overlays.Mods
             TextColour = Active.Value ? ColourProvider.Background6 : ColourProvider.Content1;
 
             if (Active.Value)
+            {
+                Online.ToriiUxTelemetry.Record("mods.preset_create");
                 this.ShowPopover();
+            }
             else
                 this.HidePopover();
         }

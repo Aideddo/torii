@@ -339,6 +339,10 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.ToriiAutoDeviceAudioOffset, false);
             SetDefault(OsuSetting.ToriiSavedManualAudioOffset, 0.0, -500.0, 500.0, 1);
 
+            // Torii: anonymous settings & UI usage telemetry (ON by default, opt-out at bottom of Settings).
+            SetDefault(OsuSetting.ToriiShareAnonymousTelemetry, true);
+            SetDefault(OsuSetting.ToriiTelemetryInstallId, string.Empty);
+
             // torii: key debounce anti-chatter. dropea el re-press de una tecla de gameplay que cae
             // dentro del umbral despues de su ultimo release (el doble-tap fantasma de teclados
             // rapid-trigger / switches gastados). umbral en ms reales, bien abajo del gap minimo de
@@ -871,5 +875,15 @@ namespace osu.Game.Configuration
         /// The index of the seasonal background pinned via <see cref="PinnedSeasonalBackground"/>.
         /// </summary>
         PinnedSeasonalBackgroundIndex,
+
+        /// <summary>
+        /// Whether anonymous Torii settings and UI interaction telemetry is enabled (default true, opt-out at bottom of Settings).
+        /// </summary>
+        ToriiShareAnonymousTelemetry,
+
+        /// <summary>
+        /// Random client-generated GUID hashed before sending anonymous telemetry. Never linked to user accounts.
+        /// </summary>
+        ToriiTelemetryInstallId,
     }
 }

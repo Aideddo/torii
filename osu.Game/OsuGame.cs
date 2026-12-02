@@ -223,6 +223,9 @@ namespace osu.Game
         private osu.Game.Overlays.Cosmetics.ToriiPollOverlay toriiPollOverlay;
         private osu.Game.Overlays.Cosmetics.ToriiPollWatcher toriiPollWatcher;
 
+        // Torii: zero-lag anonymous settings + UI interaction telemetry (ON by default, opt-out at bottom of Settings).
+        private osu.Game.Online.ToriiUxTelemetryCollector toriiUxTelemetry;
+
         protected ScalingContainer ScreenContainer { get; private set; }
 
         /// <summary>
@@ -1704,6 +1707,10 @@ namespace osu.Game
             loadComponentSingleFile(toriiPollOverlay = new osu.Game.Overlays.Cosmetics.ToriiPollOverlay { Depth = -1 }, topMostOverlayContent.Add, true);
             loadComponentSingleFile(toriiPollWatcher = new osu.Game.Overlays.Cosmetics.ToriiPollWatcher(), Add, true);
 
+            // Torii: anonymous settings snapshot + zero-lag UI interaction counters (opt-out at bottom of Settings).
+            loadComponentSingleFile(new osu.Game.Online.ToriiSettingsTelemetryCollector(), Add);
+            loadComponentSingleFile(toriiUxTelemetry = new osu.Game.Online.ToriiUxTelemetryCollector(), Add);
+
             loadComponentSingleFile(legacyImportManager, Add);
 
             loadComponentSingleFile(screenshotManager, Add);
@@ -2520,6 +2527,7 @@ namespace osu.Game
         protected virtual void ScreenChanged([CanBeNull] IOsuScreen current, [CanBeNull] IOsuScreen newScreen)
         {
             toriiPointsWatcher?.SetGameplay(newScreen is PlayerLoader or Player);
+            toriiUxTelemetry?.SetGameplay(newScreen is PlayerLoader or Player);
             toriiPollWatcher?.SetCalmScreen(isCalmRevealScreen(newScreen));
 
             SentrySdk.ConfigureScope(scope =>

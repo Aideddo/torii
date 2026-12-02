@@ -217,6 +217,7 @@ namespace osu.Game.Screens.Select
             // should probably be OnClick but right mouse button clicks isn't setup well.
             if (e.Button == MouseButton.Right)
             {
+                Online.ToriiUxTelemetry.Record("ss.footer.mods_clear_rightclick");
                 RequestDeselectAllMods?.Invoke();
                 return true;
             }

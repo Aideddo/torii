@@ -90,6 +90,7 @@ namespace osu.Game.Overlays.Mods
 
         protected override void Select()
         {
+            Online.ToriiUxTelemetry.Record("mods.preset_apply");
             // this implicitly presumes that if a system mod declares incompatibility with a non-system mod,
             // the non-system mod should take precedence.
             // if this assumption is ever broken, this should be reconsidered.

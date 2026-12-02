@@ -51,6 +51,7 @@ namespace osu.Game.Screens.Select
 
             if (Precision.AlmostEquals(targetSpeed, 1, 0.005))
             {
+                Online.ToriiUxTelemetry.Record("ss.hotkey.mod_speed");
                 selectedMods.Value = selectedMods.Value.Where(m => m is not ModRateAdjust).ToList();
                 onScreenDisplay?.Display(new SpeedChangeToast(targetSpeed));
                 return true;
@@ -104,6 +105,7 @@ namespace osu.Game.Screens.Select
             if (!ModUtils.CheckCompatibleSet(intendedMods))
                 return false;
 
+            Online.ToriiUxTelemetry.Record("ss.hotkey.mod_speed");
             selectedMods.Value = intendedMods;
             onScreenDisplay?.Display(new SpeedChangeToast(targetMod.SpeedChange.Value));
             return true;

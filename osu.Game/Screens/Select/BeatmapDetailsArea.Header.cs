@@ -115,14 +115,32 @@ namespace osu.Game.Screens.Select
                 base.LoadComplete();
 
                 scopeDropdown.Current.Value = tryMapDetailTabToLeaderboardScope(configDetailTab.Value) ?? scopeDropdown.Current.Value;
-                scopeDropdown.Current.BindValueChanged(_ => updateConfigDetailTab());
+                scopeDropdown.Current.BindValueChanged(e =>
+                {
+                    Online.ToriiUxTelemetry.RecordSlug("ss.lb.scope.", e.NewValue.ToString());
+                    updateConfigDetailTab();
+                });
 
                 tabControl.Current.Value = configDetailTab.Value == BeatmapDetailTab.Details ? Selection.Details : Selection.Ranking;
+                bool tabInitialised = false;
                 tabControl.Current.BindValueChanged(v =>
                 {
                     leaderboardControls.FadeTo(v.NewValue == Selection.Ranking ? 1 : 0, 300, Easing.OutQuint);
                     updateConfigDetailTab();
+                    if (tabInitialised)
+                        Online.ToriiUxTelemetry.Record(v.NewValue == Selection.Details ? "ss.tab.details" : "ss.tab.ranking");
                 }, true);
+                tabInitialised = true;
+
+                selectedModsToggle.Active.BindValueChanged(e =>
+                {
+                    Online.ToriiUxTelemetry.Record(e.NewValue ? "ss.lb.mods_filter_on" : "ss.lb.mods_filter_off");
+                });
+
+                configLeaderboardSortMode.BindValueChanged(e =>
+                {
+                    Online.ToriiUxTelemetry.RecordSlug("ss.lb.sort.", e.NewValue.ToString());
+                });
 
                 scopeDropdown.Current.BindValueChanged(scope =>
                 {
