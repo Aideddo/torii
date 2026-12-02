@@ -476,7 +476,7 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.PinnedSeasonalBackgroundIndex, 0);
 
             SetDefault(OsuSetting.DiscordRichPresence, DiscordRichPresenceMode.Full);
-            SetDefault(OsuSetting.ToriiLocalOverlayExport, false);
+            SetDefault(OsuSetting.ToriiLocalOverlayExport, true);
 
             SetDefault(OsuSetting.EditorDim, 0.25f, 0f, 1f, 0.25f);
             SetDefault(OsuSetting.EditorWaveformOpacity, 0.25f, 0f, 1f, 0.25f);
