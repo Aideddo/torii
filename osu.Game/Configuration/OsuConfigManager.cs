@@ -333,6 +333,8 @@ namespace osu.Game.Configuration
             // valor queda guardado y los traeria al renderer hiccupy. en el primer arranque post-update
             // lo reseteamos a Automatic (ver OsuGame), una sola vez, sin pisar futuras elecciones.
             SetDefault(OsuSetting.ToriiNovaRendererMigrated, false);
+            // Torii: one-time migration moving anyone stuck in legacy audio mode back to WASAPI low-latency.
+            SetDefault(OsuSetting.ToriiWasapiDefaultMigrated, false);
 
             // torii: key debounce anti-chatter. dropea el re-press de una tecla de gameplay que cae
             // dentro del umbral despues de su ultimo release (el doble-tap fantasma de teclados
@@ -776,6 +778,7 @@ namespace osu.Game.Configuration
         ToriiInputAudioHzAutoTuned,
         ToriiInputAudioHzRetunedWeakQuad,
         ToriiNovaRendererMigrated,
+        ToriiWasapiDefaultMigrated,
         ToriiKeyDebounceEnabled,
         ToriiKeyDebounceThresholdMs,
         ToriiRenderResolution,

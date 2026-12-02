@@ -568,10 +568,21 @@ namespace osu.Game
             // Torii: Potato Mode read-once flag (heavy visuals check it at construction). Restart-gated.
             Performance.PotatoMode.SetFromConfig(LocalConfig.Get<bool>(OsuSetting.ToriiPotatoMode));
             Performance.LightweightInterface.SetFromConfig(LocalConfig.Get<bool>(OsuSetting.ToriiLightweightInterface));
-            // Potato forces the legacy (BASS) audio path; its larger buffer rides over GC hitches
-            // that starve the tiny WASAPI buffer on weak machines (the map-switch stutter).
-            if (Performance.PotatoMode.Active)
-                frameworkConfig.SetValue(FrameworkSetting.AudioUseExperimentalWasapi, false);
+
+            // Torii: WASAPI low-latency is always the default; legacy audio is a secondary fallback.
+            // Flip anyone who had legacy enabled back to WASAPI once; if they manually re-enable legacy later, keep it.
+            if (!LocalConfig.Get<bool>(OsuSetting.ToriiWasapiDefaultMigrated))
+            {
+                if (RuntimeInfo.OS == RuntimeInfo.Platform.Windows && !frameworkConfig.Get<bool>(FrameworkSetting.AudioUseExperimentalWasapi))
+                {
+                    frameworkConfig.SetValue(FrameworkSetting.AudioUseExperimentalWasapi, true);
+                    frameworkConfig.Save();
+                    Logger.Log(@"Torii: migrated legacy audio mode -> WASAPI low-latency (one-time default migration).");
+                }
+
+                LocalConfig.SetValue(OsuSetting.ToriiWasapiDefaultMigrated, true);
+                LocalConfig.Save();
+            }
 
             // Torii: input/audio/update thread rate is the single source of truth for the
             // host's framesync pipeline. Applied live (the framework re-evaluates on change).
