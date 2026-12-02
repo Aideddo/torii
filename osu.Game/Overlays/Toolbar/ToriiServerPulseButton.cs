@@ -133,7 +133,9 @@ namespace osu.Game.Overlays.Toolbar
                 MaskingSmoothness = 1.4f,
                 BorderThickness = 1f,
                 BorderColour = torii_red.Opacity(0.45f),
-                EdgeEffect = new EdgeEffectParameters
+                EdgeEffect = Performance.LightweightInterface.Active
+                    ? default
+                    : new EdgeEffectParameters
                 {
                     // Subtle tinted shadow under the pill so it lifts off
                     // the toolbar background without screaming. Roundness

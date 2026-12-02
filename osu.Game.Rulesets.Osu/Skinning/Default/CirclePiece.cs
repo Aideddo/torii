@@ -34,28 +34,41 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
         [BackgroundDependencyLoader]
         private void load(TextureStore textures)
         {
-            InternalChildren = new Drawable[]
-            {
-                new Sprite
+            InternalChildren = osu.Game.Performance.PotatoMode.Active
+                ? new Drawable[]
                 {
-                    Anchor = Anchor.Centre,
-                    Origin = Anchor.Centre,
-                    Texture = textures.Get(@"Gameplay/osu/disc"),
-                },
-                new KiaiFlash
-                {
-                    RelativeSizeAxes = Axes.Both,
-                },
-                triangles = new TrianglesPiece
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Blending = BlendingParameters.Additive,
-                    Alpha = 0.5f,
+                    new Sprite
+                    {
+                        Anchor = Anchor.Centre,
+                        Origin = Anchor.Centre,
+                        Texture = textures.Get(@"Gameplay/osu/disc"),
+                    },
                 }
-            };
+                : new Drawable[]
+                {
+                    new Sprite
+                    {
+                        Anchor = Anchor.Centre,
+                        Origin = Anchor.Centre,
+                        Texture = textures.Get(@"Gameplay/osu/disc"),
+                    },
+                    new KiaiFlash
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                    },
+                    triangles = new TrianglesPiece
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                        Blending = BlendingParameters.Additive,
+                        Alpha = 0.5f,
+                    }
+                };
 
-            drawableObject.HitObjectApplied += onHitObjectApplied;
-            onHitObjectApplied(drawableObject);
+            if (triangles != null)
+            {
+                drawableObject.HitObjectApplied += onHitObjectApplied;
+                onHitObjectApplied(drawableObject);
+            }
         }
 
         private void onHitObjectApplied(DrawableHitObject obj)
@@ -63,7 +76,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
             if (obj.HitObject == null)
                 return;
 
-            triangles.Reset((int)obj.HitObject.StartTime);
+            triangles?.Reset((int)obj.HitObject.StartTime);
         }
 
         protected override void Dispose(bool isDisposing)

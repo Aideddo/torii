@@ -52,6 +52,7 @@ namespace osu.Game.Screens.Select
                     glassLayer = new GlassBackdrop
                     {
                         RelativeSizeAxes = Axes.Both,
+                        PreferPanelBackdrop = true,
                         TintColourInfo = ColourInfo.GradientHorizontal(colourProvider.Background5.Opacity(glass_start_alpha), colourProvider.Background5.Opacity(glass_final_alpha)),
                     },
                     // subtle glossy sheen over the frost for the aero highlight

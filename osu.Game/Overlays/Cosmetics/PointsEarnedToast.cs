@@ -304,6 +304,9 @@ namespace osu.Game.Overlays.Cosmetics
                 case "medal":
                     return new PointsReasonInfo("Medal!", null, FontAwesome.Solid.Medal, BriefingTheme.AccentPink);
 
+                case "poll":
+                    return new PointsReasonInfo("Survey complete!", "Thanks for your feedback", FontAwesome.Solid.ClipboardCheck, BriefingTheme.AccentCyan);
+
                 default:
                     return new PointsReasonInfo("Points earned!", null, FontAwesome.Solid.Star, BriefingTheme.AccentAmber);
             }

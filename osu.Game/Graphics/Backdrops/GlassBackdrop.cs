@@ -6,6 +6,8 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
+using osu.Framework.Graphics.Sprites;
+using osu.Game.Screens.Select;
 using osuTK;
 using osuTK.Graphics;
 
@@ -109,13 +111,36 @@ namespace osu.Game.Graphics.Backdrops
         /// </remarks>
         public Vector2? BlurSigmaVector { get; init; }
 
+        /// <summary>
+        /// When true and an <see cref="IPanelBackdrop"/> is available in DI (e.g. inside Song Select),
+        /// samples the shared cached wallpaper frost directly instead of the live scene buffer.
+        /// Eliminates mid-render-pass FBO feedback flushes for in-scene Song Select panels.
+        /// </summary>
+        public bool PreferPanelBackdrop { get; init; }
+
+        /// <summary>
+        /// When true (used by top-level chrome like Toolbar and ScreenFooter), dynamically switches to
+        /// <see cref="IBackdropProvider.ActivePanelBackdrop"/> whenever a screen registers one (e.g. Song Select),
+        /// dropping steady-state Song Select FBORedraw to 0 while keeping 1:1 parallax LiquidGlass.
+        /// </summary>
+        public bool PreferActivePanelBackdrop { get; init; }
+
         [Resolved(CanBeNull = true)]
         private IBackdropProvider backdrop { get; set; }
+
+        [Resolved(CanBeNull = true)]
+        private IPanelBackdrop panelBackdrop { get; set; }
+
+        private Drawable liveSceneChild;
+        private BufferedContainerView<Drawable> activePanelView;
+        private bool subscribedActivePanel;
 
         public GlassBackdrop()
         {
             RelativeSizeAxes = Axes.Both;
             // Tint sits in front (Depth -1); the blurred scene view is added behind it in load().
+            // BufferedContainerView crops SynchronisedDrawQuad views tightly to our bounds, so no
+            // extra per-backdrop Masking push/batch-flush is needed here.
             AddInternal(tint = new Box
             {
                 RelativeSizeAxes = Axes.Both,
@@ -144,24 +169,112 @@ namespace osu.Game.Graphics.Backdrops
         [BackgroundDependencyLoader]
         private void load()
         {
-            if (!OsuColour.IsGlassTheme || backdrop?.Available != true)
+            if (!OsuColour.IsGlassTheme || Performance.LightweightInterface.Active)
                 return;
 
-            var sceneView = backdrop.CreateSceneView();
-            sceneView.RelativeSizeAxes = Axes.Both;
-
-            // Per-panel blur: render the synchronised scene view into this panel's own buffer and blur it.
-            // Only the panel-region portion of the (full-screen) scene lands in the buffer, so we only pay
-            // for the visible area of whichever glass panel is open.
-            AddInternal(new BufferedContainer(cachedFrameBuffer: false)
+            // Fast path 1: in-scene Song Select panels sample the single cached wallpaper blur
+            // (0 per-panel FBOs, 0 blur passes, 0 mid-pass FBO feedback flushes).
+            if (PreferPanelBackdrop && panelBackdrop != null)
             {
-                RelativeSizeAxes = Axes.Both,
-                BlurSigma = BlurSigmaVector ?? new Vector2(BlurSigma),
-                FrameBufferScale = FrameBufferScaleVector ?? new Vector2(FrameBufferScale),
-                RedrawOnScale = false,
-                Depth = 1,
-                Child = sceneView,
-            });
+                var panelView = panelBackdrop.CreateView();
+                panelView.RelativeSizeAxes = Axes.Both;
+                panelView.Depth = 1;
+                AddInternal(panelView);
+                return;
+            }
+
+            if (backdrop?.Available != true)
+                return;
+
+            // Fast path 2: standard-parameter glass overlays share ONE pre-blurred 0.2x scene buffer
+            // rendered once per frame (0 per-panel FBOs, 0 per-panel blur passes).
+            bool usesDefaultBlur = BlurSigmaVector == null
+                                   && FrameBufferScaleVector == null
+                                   && BlurSigma == DEFAULT_BLUR_SIGMA
+                                   && FrameBufferScale == frame_buffer_scale;
+
+            if (usesDefaultBlur)
+            {
+                var sharedBlurredView = backdrop.CreateBlurredSceneView();
+                if (sharedBlurredView != null)
+                {
+                    sharedBlurredView.RelativeSizeAxes = Axes.Both;
+                    sharedBlurredView.Depth = 1;
+                    liveSceneChild = sharedBlurredView;
+                    AddInternal(sharedBlurredView);
+                }
+            }
+
+            if (liveSceneChild == null)
+            {
+                // Custom-parameter path (e.g. Toolbar anisotropic horizontal blur):
+                // uses a dedicated per-panel blur buffer, releasing VRAM when idle.
+                var sceneView = backdrop.CreateSceneView();
+                sceneView.RelativeSizeAxes = Axes.Both;
+
+                liveSceneChild = new BufferedContainer(cachedFrameBuffer: false)
+                {
+                    RelativeSizeAxes = Axes.Both,
+                    BlurSigma = BlurSigmaVector ?? new Vector2(BlurSigma),
+                    FrameBufferScale = FrameBufferScaleVector ?? new Vector2(FrameBufferScale),
+                    RedrawOnScale = false,
+                    ReleaseFrameBufferWhenNotDrawn = true,
+                    Depth = 1,
+                    Child = sceneView,
+                };
+                AddInternal(liveSceneChild);
+            }
+
+            if (PreferActivePanelBackdrop)
+            {
+                backdrop.ActivePanelBackdropChanged += onActivePanelBackdropChanged;
+                subscribedActivePanel = true;
+                applyActivePanelBackdrop(backdrop.ActivePanelBackdrop);
+            }
+        }
+
+        private void onActivePanelBackdropChanged(IPanelBackdrop active)
+            => Schedule(() => applyActivePanelBackdrop(active));
+
+        private void applyActivePanelBackdrop(IPanelBackdrop active)
+        {
+            if (activePanelView != null)
+            {
+                RemoveInternal(activePanelView, true);
+                activePanelView = null;
+            }
+
+            if (active != null)
+            {
+                activePanelView = active.CreateView();
+                activePanelView.RelativeSizeAxes = Axes.Both;
+                activePanelView.Depth = 1;
+                AddInternal(activePanelView);
+
+                if (liveSceneChild != null)
+                {
+                    liveSceneChild.Alpha = 0f;
+                    if (liveSceneChild is BufferedContainer bc)
+                        bc.Bypass = true;
+                }
+            }
+            else if (liveSceneChild != null)
+            {
+                liveSceneChild.Alpha = 1f;
+                if (liveSceneChild is BufferedContainer bc)
+                    bc.Bypass = false;
+            }
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (isDisposing && subscribedActivePanel && backdrop != null)
+            {
+                backdrop.ActivePanelBackdropChanged -= onActivePanelBackdropChanged;
+                subscribedActivePanel = false;
+            }
+
+            base.Dispose(isDisposing);
         }
     }
 }

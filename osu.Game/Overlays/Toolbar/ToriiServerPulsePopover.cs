@@ -146,7 +146,6 @@ namespace osu.Game.Overlays.Toolbar
             Width = panel_width;
             AutoSizeAxes = Axes.Y;
             Alpha = 0;
-            AlwaysPresent = true;
 
             // Position is finalised in Update() relative to AnchoredAt.
             Anchor = Anchor.TopLeft;

@@ -333,6 +333,15 @@ namespace osu.Game.Configuration
             // valor queda guardado y los traeria al renderer hiccupy. en el primer arranque post-update
             // lo reseteamos a Automatic (ver OsuGame), una sola vez, sin pisar futuras elecciones.
             SetDefault(OsuSetting.ToriiNovaRendererMigrated, false);
+            // Torii: one-time migration moving anyone stuck in legacy audio mode back to WASAPI low-latency.
+            SetDefault(OsuSetting.ToriiWasapiDefaultMigrated, false);
+            // Torii: opt-in automatic universal audio offset computed from active audio device output latency.
+            SetDefault(OsuSetting.ToriiAutoDeviceAudioOffset, false);
+            SetDefault(OsuSetting.ToriiSavedManualAudioOffset, 0.0, -500.0, 500.0, 1);
+
+            // Torii: anonymous settings & UI usage telemetry (ON by default, opt-out at bottom of Settings).
+            SetDefault(OsuSetting.ToriiShareAnonymousTelemetry, true);
+            SetDefault(OsuSetting.ToriiTelemetryInstallId, string.Empty);
 
             // torii: key debounce anti-chatter. dropea el re-press de una tecla de gameplay que cae
             // dentro del umbral despues de su ultimo release (el doble-tap fantasma de teclados
@@ -776,6 +785,9 @@ namespace osu.Game.Configuration
         ToriiInputAudioHzAutoTuned,
         ToriiInputAudioHzRetunedWeakQuad,
         ToriiNovaRendererMigrated,
+        ToriiWasapiDefaultMigrated,
+        ToriiAutoDeviceAudioOffset,
+        ToriiSavedManualAudioOffset,
         ToriiKeyDebounceEnabled,
         ToriiKeyDebounceThresholdMs,
         ToriiRenderResolution,
@@ -863,5 +875,15 @@ namespace osu.Game.Configuration
         /// The index of the seasonal background pinned via <see cref="PinnedSeasonalBackground"/>.
         /// </summary>
         PinnedSeasonalBackgroundIndex,
+
+        /// <summary>
+        /// Whether anonymous Torii settings and UI interaction telemetry is enabled (default true, opt-out at bottom of Settings).
+        /// </summary>
+        ToriiShareAnonymousTelemetry,
+
+        /// <summary>
+        /// Random client-generated GUID hashed before sending anonymous telemetry. Never linked to user accounts.
+        /// </summary>
+        ToriiTelemetryInstallId,
     }
 }

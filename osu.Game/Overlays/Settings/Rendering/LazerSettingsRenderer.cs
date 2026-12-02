@@ -69,8 +69,11 @@ namespace osu.Game.Overlays.Settings.Rendering
             var dropdown = new EntryFormDropdown<T>(entry)
             {
                 Caption = entry.Caption,
-                Current = entry.Current,
+                // ItemSource must be assigned before Current so Dropdown.ensureItemSelectionIsValid()
+                // does not overwrite entry.Current with the first item (e.g. Default 9999x9999)
+                // when items are populated asynchronously after load (such as LayoutSettings).
                 ItemSource = entry.ItemSource,
+                Current = entry.Current,
                 AlwaysShowSearchBar = entry.AlwaysShowSearchBar,
                 AllowNonContiguousMatching = entry.AllowNonContiguousMatching,
             };

@@ -151,6 +151,7 @@ namespace osu.Game.Screens.Select
                     TextColour = colour,
                     Action = () =>
                     {
+                        Online.ToriiUxTelemetry.RecordSlug("ss.options.", text.ToString());
                         Scheduler.AddDelayed(Hide, 50);
                         action?.Invoke();
                     },

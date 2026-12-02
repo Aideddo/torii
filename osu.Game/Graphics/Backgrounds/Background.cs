@@ -69,6 +69,7 @@ namespace osu.Game.Graphics.Backgrounds
                 {
                     RelativeSizeAxes = Axes.Both,
                     RedrawOnScale = false,
+                    ReleaseFrameBufferWhenNotDrawn = true,
                     Child = Sprite
                 });
             }
@@ -91,6 +92,15 @@ namespace osu.Game.Graphics.Backgrounds
                 Debug.Assert(bufferedContainer != null);
 
                 blurSigmaBacking = value;
+
+                if (value == Vector2.Zero)
+                {
+                    bufferedContainer.Bypass = true;
+                    bufferedContainer.BlurSigma = Vector2.Zero;
+                    return;
+                }
+
+                bufferedContainer.Bypass = false;
                 blurScale = new Vector2(calculateBlurDownscale(value.X), calculateBlurDownscale(value.Y));
 
                 bufferedContainer.FrameBufferScale = blurScale;

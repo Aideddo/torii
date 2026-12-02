@@ -29,6 +29,7 @@ namespace osu.Game.Rulesets.Mods
 
         // Functional: plays the metronome tick sound, so it must keep firing in Potato mode.
         protected override bool SuppressedByPotatoMode => false;
+        protected override bool SuppressedByLightweightInterface => false;
 
         protected override void OnNewBeat(int beatIndex, TimingControlPoint timingPoint, EffectControlPoint effectPoint, ChannelAmplitudes amplitudes)
         {

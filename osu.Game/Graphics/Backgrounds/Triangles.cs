@@ -124,12 +124,35 @@ namespace osu.Game.Graphics.Backgrounds
             triangleScale.BindValueChanged(_ => Reset(), true);
         }
 
+        private bool populatedStill;
+
         protected override void Update()
         {
             base.Update();
 
             // Potato mode: no triangle movement or per-frame redraw.
             if (PotatoMode.Active)
+                return;
+
+            if (DrawWidth <= 0 || DrawHeight <= 0)
+            {
+                populatedStill = false;
+                return;
+            }
+
+            // Torii: freeze v1 triangles under LightweightInterface consistently with TrianglesV2.
+            if (LightweightInterface.Active)
+            {
+                if (!populatedStill)
+                {
+                    Reset();
+                    populatedStill = true;
+                }
+
+                return;
+            }
+
+            if (DrawColourInfo.Colour.MaxAlpha <= 0.001f || parts.Count == 0)
                 return;
 
             float adjustedAlpha = HideAlphaDiscrepancies

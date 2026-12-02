@@ -108,7 +108,7 @@ namespace osu.Game.Overlays.Volume
                     Size = new Vector2(CircleSize),
                     Children = new Drawable[]
                     {
-                        new BufferedContainer
+                        new Container
                         {
                             RelativeSizeAxes = Axes.Both,
                             Children = new Drawable[]

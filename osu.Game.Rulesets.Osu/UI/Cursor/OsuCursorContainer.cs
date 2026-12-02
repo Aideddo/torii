@@ -46,12 +46,18 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
             InternalChild = fadeContainer = new Container
             {
                 RelativeSizeAxes = Axes.Both,
-                Children = new CompositeDrawable[]
-                {
-                    cursorTrail = new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.CursorTrail), _ => new DefaultCursorTrail(), confineMode: ConfineMode.NoScaling),
-                    rippleVisualiser = new CursorRippleVisualiser(),
-                    new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.CursorParticles), confineMode: ConfineMode.NoScaling),
-                }
+                Children = osu.Game.Performance.LightweightInterface.Active
+                    ? new CompositeDrawable[]
+                    {
+                        cursorTrail = new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.CursorTrail), _ => new DefaultCursorTrail(), confineMode: ConfineMode.NoScaling),
+                        rippleVisualiser = new CursorRippleVisualiser(),
+                    }
+                    : new CompositeDrawable[]
+                    {
+                        cursorTrail = new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.CursorTrail), _ => new DefaultCursorTrail(), confineMode: ConfineMode.NoScaling),
+                        rippleVisualiser = new CursorRippleVisualiser(),
+                        new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.CursorParticles), confineMode: ConfineMode.NoScaling),
+                    }
             };
         }
 

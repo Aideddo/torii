@@ -134,14 +134,16 @@ namespace osu.Game.Screens.Footer
             {
                 shearedContent = new Container
                 {
-                    EdgeEffect = new EdgeEffectParameters
-                    {
-                        Type = EdgeEffectType.Shadow,
-                        Radius = 4,
-                        // Figma says 50% opacity, but it does not match up visually if taken at face value, and looks bad.
-                        Colour = Colour4.Black.Opacity(0.25f),
-                        Offset = new Vector2(0, 2),
-                    },
+                    EdgeEffect = Performance.LightweightInterface.Active
+                        ? default
+                        : new EdgeEffectParameters
+                        {
+                            Type = EdgeEffectType.Shadow,
+                            Radius = 4,
+                            // Figma says 50% opacity, but it does not match up visually if taken at face value, and looks bad.
+                            Colour = Colour4.Black.Opacity(0.25f),
+                            Offset = new Vector2(0, 2),
+                        },
                     Shear = OsuGame.SHEAR,
                     Masking = true,
                     CornerRadius = CORNER_RADIUS,

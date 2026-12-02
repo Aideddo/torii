@@ -259,24 +259,93 @@ namespace osu.Game.Screens.Select
 
             trackModSettings(mods.Value);
 
-            searchTextBox.Current.BindValueChanged(_ => updateCriteria());
+            ScheduledDelegate? searchTelemetryDebounce = null;
+            searchTextBox.Current.BindValueChanged(q =>
+            {
+                updateCriteria();
+
+                searchTelemetryDebounce?.Cancel();
+                string text = q.NewValue ?? string.Empty;
+                if (text.Length == 0)
+                {
+                    if (!string.IsNullOrEmpty(q.OldValue))
+                        Online.ToriiUxTelemetry.Record("ss.search.cleared");
+                    return;
+                }
+
+                searchTelemetryDebounce = Scheduler.AddDelayed(() =>
+                {
+                    Online.ToriiUxTelemetry.Record("ss.search.used");
+                    if (text.Contains('>') || text.Contains('<') || text.Contains('='))
+                        Online.ToriiUxTelemetry.Record("ss.search.operator");
+                }, 800);
+            });
 
             ScheduledDelegate? sliderDebounce = null;
+            ScheduledDelegate? starTelemetryDebounce = null;
+            bool pendingStarMinChanged = false;
+            bool pendingStarMaxChanged = false;
 
             // For slider dragging (where input events can arrive very often), even creating criteria can have
             // overhead, especially when a collection is selected (see ToImmutableHashSet() call).
-            void debouncedUpdateCriteria()
+            void debouncedUpdateCriteria(bool isMin)
             {
                 sliderDebounce?.Cancel();
                 sliderDebounce = Scheduler.AddDelayed(() => updateCriteria(), 50);
+
+                if (isMin) pendingStarMinChanged = true;
+                else pendingStarMaxChanged = true;
+
+                starTelemetryDebounce?.Cancel();
+                starTelemetryDebounce = Scheduler.AddDelayed(() =>
+                {
+                    Online.ToriiUxTelemetry.Record("ss.star_slider.interact");
+                    if (pendingStarMinChanged)
+                        Online.ToriiUxTelemetry.Record("ss.star_slider.min_changed");
+                    if (pendingStarMaxChanged)
+                        Online.ToriiUxTelemetry.Record("ss.star_slider.max_changed");
+
+                    pendingStarMinChanged = false;
+                    pendingStarMaxChanged = false;
+
+                    double minVal = difficultyRangeSlider.LowerBound.Value;
+                    double maxVal = difficultyRangeSlider.UpperBound.Value;
+                    bool isFull = minVal <= 0.05 && maxVal >= 10.0;
+
+                    if (isFull)
+                    {
+                        Online.ToriiUxTelemetry.Record("ss.star_slider.reset_full");
+                    }
+                    else
+                    {
+                        if (minVal > 0.05)
+                            Online.ToriiUxTelemetry.Record("ss.star_slider.min_gt_0");
+                        if (maxVal < 6.0)
+                            Online.ToriiUxTelemetry.Record("ss.star_slider.max_lt_6");
+                        else if (maxVal < 10.0)
+                            Online.ToriiUxTelemetry.Record("ss.star_slider.max_6_to_10");
+                    }
+                }, 600);
             }
 
-            difficultyRangeSlider.LowerBound.BindValueChanged(_ => debouncedUpdateCriteria());
-            difficultyRangeSlider.UpperBound.BindValueChanged(_ => debouncedUpdateCriteria());
+            difficultyRangeSlider.LowerBound.BindValueChanged(_ => debouncedUpdateCriteria(isMin: true));
+            difficultyRangeSlider.UpperBound.BindValueChanged(_ => debouncedUpdateCriteria(isMin: false));
 
-            showConvertedBeatmapsButton.Active.BindValueChanged(_ => updateCriteria());
-            sortDropdown.Current.BindValueChanged(_ => updateCriteria());
-            groupDropdown.Current.BindValueChanged(_ => updateCriteria());
+            showConvertedBeatmapsButton.Active.BindValueChanged(e =>
+            {
+                Online.ToriiUxTelemetry.Record(e.NewValue ? "ss.filter.show_converts_on" : "ss.filter.show_converts_off");
+                updateCriteria();
+            });
+            sortDropdown.Current.BindValueChanged(e =>
+            {
+                Online.ToriiUxTelemetry.RecordSlug("ss.sort.", e.NewValue.ToString());
+                updateCriteria();
+            });
+            groupDropdown.Current.BindValueChanged(e =>
+            {
+                Online.ToriiUxTelemetry.RecordSlug("ss.group.", e.NewValue.Value.ToString());
+                updateCriteria();
+            });
             configCollectionFilter.BindValueChanged(_ => updateCriteria());
             collectionsSubscription = realm.RegisterForNotifications(r => r.All<BeatmapCollection>(), (_, changeSet) =>
             {

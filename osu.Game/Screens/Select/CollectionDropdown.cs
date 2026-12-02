@@ -137,14 +137,18 @@ namespace osu.Game.Screens.Select
                     // Never select the manage collection filter - rollback to the previous filter.
                     // This is done after the above since it is important that bindable is unbound from OldValue, which is lost after forcing it back to the old value.
                     Current.Value = filter.OldValue;
+                    Online.ToriiUxTelemetry.Record("ss.collection.manage");
                     manageCollectionsDialog?.Show();
                     break;
 
                 case CollectionFilterMenuItem collectionMenuItem when collectionMenuItem.Collection != null:
+                    Online.ToriiUxTelemetry.Record("ss.collection.select");
                     configCollectionFilter.Value = collectionMenuItem.Collection.PerformRead(c => c.ID.ToString());
                     break;
 
                 case AllBeatmapsCollectionFilterMenuItem:
+                    if (filter.OldValue?.Collection != null)
+                        Online.ToriiUxTelemetry.Record("ss.collection.all");
                     configCollectionFilter.Value = string.Empty;
                     break;
             }
@@ -257,6 +261,7 @@ namespace osu.Game.Screens.Select
             private void addOrRemove()
             {
                 Debug.Assert(collection != null);
+                Online.ToriiUxTelemetry.Record("ss.collection.quick_toggle");
 
                 Task.Run(() => collection.PerformWrite(c =>
                 {

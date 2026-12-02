@@ -199,16 +199,22 @@ namespace osu.Game.Graphics.Cursor
                 cosmeticTrail = null;
             }
 
+            if (Performance.PotatoMode.Active)
+                return;
+
             // An equipped store cosmetic replaces the skin trail and shows for
             // ANY cursor style (so it's visible in menus, not only gameplay).
-            var equipped = cosmetics?.CreateEquippedTrail();
-            if (equipped != null)
+            if (!Performance.LightweightInterface.Active)
             {
-                equipped.RelativeSizeAxes = Axes.Both;
-                equipped.Depth = 1;
-                equipped.Alpha = visible ? 1 : 0;
-                Add(cosmeticTrail = equipped);
-                return;
+                var equipped = cosmetics?.CreateEquippedTrail();
+                if (equipped != null)
+                {
+                    equipped.RelativeSizeAxes = Axes.Both;
+                    equipped.Depth = 1;
+                    equipped.Alpha = visible ? 1 : 0;
+                    Add(cosmeticTrail = equipped);
+                    return;
+                }
             }
 
             bool gameplayShaped = menuCursorStyle.Value == MenuCursorStyle.SkinCursor

@@ -109,7 +109,7 @@ namespace osu.Game.Graphics.Containers
         /// Torii: whether beats are also left out with the lightweight interface (<see cref="LightweightInterface"/>), which unlike
         /// Potato Mode only drops the animations that are in the way of something expensive.
         /// </summary>
-        protected virtual bool SuppressedByLightweightInterface => false;
+        protected virtual bool SuppressedByLightweightInterface => true;
 
         protected override void Update()
         {

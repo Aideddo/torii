@@ -28,6 +28,7 @@ namespace osu.Game.Overlays.Settings.Sections
             }
 
             Add(new MemorySettings());
+            Add(new TelemetrySettings());
         }
     }
 }

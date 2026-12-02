@@ -113,6 +113,14 @@ namespace osu.Game.Overlays.Settings.Sections.Graphics
                     CanBeShown = { Value = window?.SupportedWindowModes.Count() > 1 },
                     Note = { BindTarget = windowModeDropdownNote },
                 }),
+                CreateItem(new CheckboxEntry
+                {
+                    Caption = @"Allow tearing",
+                    HintText = @"Presents frames immediately without waiting for desktop composition in fullscreen, borderless, and windowed flip-model modes for lower input latency. Ignored when VSync/VRR is enabled.",
+                    Current = config.GetBindable<bool>(FrameworkSetting.AllowTearing),
+                    CanBeShown = { Value = window?.SupportedWindowModes.Count() > 1 },
+                    Keywords = new[] { "tearing", "vsync", "latency", "borderless", "windowed", "flip" },
+                }),
                 CreateItem(displayDropdown = new DropdownEntry<Display>
                 {
                     Caption = GraphicsSettingsStrings.Display,
@@ -230,7 +238,8 @@ namespace osu.Game.Overlays.Settings.Sections.Graphics
             {
                 if (display.NewValue == null)
                 {
-                    resolutionsFullscreen.Clear();
+                    if (resolutionsFullscreen.Count > 1)
+                        resolutionsFullscreen.ReplaceRange(1, resolutionsFullscreen.Count - 1, Array.Empty<Size>());
                     resolutionsWindowed.Clear();
                     return;
                 }

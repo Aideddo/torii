@@ -242,8 +242,16 @@ namespace osu.Game.Overlays.Mods
                 ActiveMods.Value = ComputeActiveMods();
             }, true);
 
-            customisationPanel.ExpandedState.BindValueChanged(_ => updateCustomisationVisualState(), true);
+            bool customisationInitialised = false;
+            customisationPanel.ExpandedState.BindValueChanged(e =>
+            {
+                updateCustomisationVisualState();
+                if (customisationInitialised && e.NewValue != ModCustomisationPanel.ModCustomisationPanelState.Collapsed)
+                    Online.ToriiUxTelemetry.Record("mods.customise_open");
+            }, true);
+            customisationInitialised = true;
 
+            osu.Framework.Threading.ScheduledDelegate? modSearchTelemetryDebounce = null;
             SearchTextBox.Current.BindValueChanged(query =>
             {
                 foreach (var column in columnFlow.Columns)
@@ -251,6 +259,10 @@ namespace osu.Game.Overlays.Mods
 
                 if (SearchTextBox.HasFocus)
                     preselectMod();
+
+                modSearchTelemetryDebounce?.Cancel();
+                if (!string.IsNullOrWhiteSpace(query.NewValue))
+                    modSearchTelemetryDebounce = Scheduler.AddDelayed(() => Online.ToriiUxTelemetry.Record("mods.search_used"), 600);
             }, true);
 
             // Start scrolling from the end, to give the user a sense that
@@ -307,6 +319,7 @@ namespace osu.Game.Overlays.Mods
         /// </summary>
         public void SelectAll()
         {
+            Online.ToriiUxTelemetry.Record("mods.select_all");
             foreach (var column in columnFlow.Columns.OfType<ModColumn>())
                 column.SelectAll();
         }
@@ -316,6 +329,7 @@ namespace osu.Game.Overlays.Mods
         /// </summary>
         public void DeselectAll()
         {
+            Online.ToriiUxTelemetry.Record("mods.deselect_all");
             foreach (var column in columnFlow.Columns.OfType<ModColumn>())
                 column.DeselectAll();
         }
@@ -360,8 +374,23 @@ namespace osu.Game.Overlays.Mods
 
                 foreach (var modState in modStates)
                 {
-                    modState.Active.Value = SelectedMods.Value.Any(selected => selected.GetType() == modState.Mod.GetType());
-                    modState.Active.BindValueChanged(_ => updateFromInternalSelection());
+                    var captured = modState;
+                    captured.Active.Value = SelectedMods.Value.Any(selected => selected.GetType() == captured.Mod.GetType());
+                    captured.Active.BindValueChanged(e =>
+                    {
+                        if (!externalSelectionUpdateInProgress && State.Value == Visibility.Visible)
+                        {
+                            Online.ToriiUxTelemetry.RecordSlug(e.NewValue ? "mods.toggle_on." : "mods.toggle_off.", captured.Mod.Acronym);
+                            if (e.NewValue)
+                            {
+                                Online.ToriiUxTelemetry.RecordSlug("mods.column.", captured.Mod.Type.ToString());
+                                if (columnScroll.ScrolledRightThisOpen)
+                                    Online.ToriiUxTelemetry.RecordSlug("mods.after_scroll.", captured.Mod.Acronym);
+                            }
+                        }
+
+                        updateFromInternalSelection();
+                    });
                 }
 
                 newLocalAvailableMods[modType] = modStates;
@@ -485,6 +514,9 @@ namespace osu.Game.Overlays.Mods
 
             base.PopIn();
 
+            Online.ToriiUxTelemetry.Record("mods.open");
+            columnScroll.OnOverlayOpened();
+
             aboveColumnsContent
                 .FadeIn(fade_in_duration, Easing.OutQuint)
                 .MoveToY(0, fade_in_duration, Easing.OutQuint);
@@ -543,6 +575,7 @@ namespace osu.Game.Overlays.Mods
         {
             const double fade_out_duration = 500;
 
+            columnScroll.OnOverlayClosed();
             base.PopOut();
 
             aboveColumnsContent
@@ -708,6 +741,27 @@ namespace osu.Game.Overlays.Mods
         {
             public override bool ReceivePositionalInputAt(Vector2 screenSpacePos) => true;
 
+            internal bool ScrolledRightThisOpen { get; private set; }
+            private bool scrolledHalfThisOpen;
+            private bool scrolledEndThisOpen;
+            private bool overlayVisible;
+            private double scrollTrackingArmedAt;
+
+            internal void OnOverlayOpened()
+            {
+                overlayVisible = true;
+                ScrolledRightThisOpen = false;
+                scrolledHalfThisOpen = false;
+                scrolledEndThisOpen = false;
+                // Wait past initial LoadComplete intro scroll-to-0 animation so we only record real user swipes/scrolls.
+                scrollTrackingArmedAt = Time.Current + 600;
+            }
+
+            internal void OnOverlayClosed()
+            {
+                overlayVisible = false;
+            }
+
             public ColumnScrollContainer()
                 : base(Direction.Horizontal)
             {
@@ -716,6 +770,27 @@ namespace osu.Game.Overlays.Mods
             protected override void Update()
             {
                 base.Update();
+
+                if (overlayVisible && Time.Current >= scrollTrackingArmedAt && ScrollableExtent > 50)
+                {
+                    if (!ScrolledRightThisOpen && Current > 120)
+                    {
+                        ScrolledRightThisOpen = true;
+                        Online.ToriiUxTelemetry.Record("mods.scroll_right");
+                    }
+
+                    if (!scrolledHalfThisOpen && Current > ScrollableExtent * 0.45)
+                    {
+                        scrolledHalfThisOpen = true;
+                        Online.ToriiUxTelemetry.Record("mods.scroll_right_half");
+                    }
+
+                    if (!scrolledEndThisOpen && Current > ScrollableExtent * 0.80)
+                    {
+                        scrolledEndThisOpen = true;
+                        Online.ToriiUxTelemetry.Record("mods.scroll_right_end");
+                    }
+                }
 
                 // the bounds below represent the horizontal range of scroll items to be considered fully visible/active, in the scroll's internal coordinate space.
                 // note that clamping is applied to the left scroll bound to ensure scrolling past extents does not change the set of active columns.
@@ -831,7 +906,10 @@ namespace osu.Game.Overlays.Mods
             protected override bool OnClick(ClickEvent e)
             {
                 if (!Active.Value)
+                {
+                    Online.ToriiUxTelemetry.Record("mods.column_click_scroll");
                     RequestScroll?.Invoke(this);
+                }
 
                 // Killing focus is done here because it's the only feasible place on ModSelectOverlay you can click on without triggering any action.
                 Scheduler.Add(() => GetContainingFocusManager()!.ChangeFocus(null));

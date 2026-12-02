@@ -46,7 +46,10 @@ namespace osu.Game.Screens.Select
                 if (this.FindClosestParent<PopoverContainer>()?.CurrentTarget == this)
                     this.HidePopover();
                 else
+                {
+                    Online.ToriiUxTelemetry.Record("ss.footer.options");
                     this.ShowPopover();
+                }
             };
         }
 

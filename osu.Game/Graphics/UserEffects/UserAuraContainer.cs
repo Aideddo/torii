@@ -353,9 +353,9 @@ namespace osu.Game.Graphics.UserEffects
 
             // Future "ignore cosmetics" toggle: render the bare username (vanilla
             // look) with no colour, glow or particles.
-            // Potato mode does the same: no aura particle emitter, no pulsing glow,
-            // no animated name colour anywhere (toolbar chip, profile, chat, leaderboard).
-            if ((CosmeticsSuppressed?.Invoke() ?? false) || PotatoMode.Active)
+            // Potato & Lightweight modes skip particle aura emitters and pulsing glow
+            // everywhere (toolbar chip, profile, chat, leaderboard).
+            if ((CosmeticsSuppressed?.Invoke() ?? false) || PotatoMode.Active || LightweightInterface.Active)
             {
                 Add(target);
                 return;

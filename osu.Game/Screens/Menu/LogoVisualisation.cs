@@ -120,13 +120,15 @@ namespace osu.Game.Screens.Menu
             indexOffset = (indexOffset + index_change) % bars_per_visualiser;
         }
 
+        private bool hasVisibleBars;
+        private bool hadVisibleBars;
+
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
-            // Potato mode: never feed the visualiser, so the bars stay at zero
-            // length (invisible) with no audio-amplitude polling running.
-            if (PotatoMode.Active)
+            // Torii: Lightweight/Potato mode never feeds the visualiser, saving 200-bar polling & vertex uploads.
+            if (LightweightInterface.Active)
                 return;
 
             var delayed = Scheduler.AddDelayed(updateAmplitudes, time_between_updates, true);
@@ -137,11 +139,11 @@ namespace osu.Game.Screens.Menu
         {
             base.Update();
 
-            // Potato mode: no per-frame decay or draw-node invalidation.
-            if (PotatoMode.Active)
+            if (LightweightInterface.Active)
                 return;
 
             float decayFactor = (float)Time.Elapsed * decay_per_millisecond;
+            bool anyVisible = false;
 
             for (int i = 0; i < bars_per_visualiser; i++)
             {
@@ -149,9 +151,17 @@ namespace osu.Game.Screens.Menu
                 frequencyAmplitudes[i] -= decayFactor * (frequencyAmplitudes[i] + 0.03f);
                 if (frequencyAmplitudes[i] < 0)
                     frequencyAmplitudes[i] = 0;
+                else if (frequencyAmplitudes[i] >= amplitude_dead_zone)
+                    anyVisible = true;
             }
 
-            Invalidate(Invalidation.DrawNode);
+            hasVisibleBars = anyVisible;
+
+            if (anyVisible || hadVisibleBars)
+            {
+                hadVisibleBars = anyVisible;
+                Invalidate(Invalidation.DrawNode);
+            }
         }
 
         protected override DrawNode CreateDrawNode() => new VisualisationDrawNode(this);
@@ -185,6 +195,8 @@ namespace osu.Game.Screens.Menu
 
             private IVertexBatch<TexturedVertex2D>? vertexBatch;
 
+            private bool hasVisibleBars;
+
             public VisualisationDrawNode(LogoVisualisation source)
                 : base(source)
             {
@@ -197,15 +209,20 @@ namespace osu.Game.Screens.Menu
                 shader = Source.shader;
                 texture = Source.texture;
                 size = Source.DrawSize.X;
+                hasVisibleBars = Source.hasVisibleBars;
 
-                Source.frequencyAmplitudes.AsSpan().CopyTo(audioData);
+                if (hasVisibleBars)
+                    Source.frequencyAmplitudes.AsSpan().CopyTo(audioData);
             }
 
             protected override void Draw(IRenderer renderer)
             {
                 base.Draw(renderer);
 
-                vertexBatch ??= renderer.CreateQuadBatch<TexturedVertex2D>(100, 10);
+                if (!hasVisibleBars || DrawColourInfo.Colour.MaxAlpha <= 0)
+                    return;
+
+                vertexBatch ??= renderer.CreateQuadBatch<TexturedVertex2D>(256, 10);
 
                 shader.Bind();
 

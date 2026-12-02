@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.Serialization;
 using JetBrains.Annotations;
 using Newtonsoft.Json;
 using osu.Game.Database;
@@ -62,6 +63,14 @@ namespace osu.Game.Beatmaps
         /// Whether deleting this beatmap set should be prohibited (due to it being a system requirement to be present).
         /// </summary>
         public bool Protected { get; set; }
+
+        /// <summary>
+        /// The offset in milliseconds applied to all beatmaps in the set via the website (Realm schema v53).
+        /// Marked <see cref="IgnoreDataMemberAttribute"/> so AutoMapper Detach/Copy never accesses this Realm
+        /// property when running in default schema v52 mode (where OnlineOffset is pruned from the active RealmSchema).
+        /// </summary>
+        [IgnoreDataMember]
+        public short OnlineOffset { get; set; }
 
         public double MaxStarDifficulty => Beatmaps.Count == 0 ? 0 : Beatmaps.Max(b => b.StarRating);
 

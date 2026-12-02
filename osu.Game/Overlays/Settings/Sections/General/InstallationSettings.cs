@@ -6,6 +6,7 @@ using osu.Framework.Graphics;
 using osu.Framework.Localisation;
 using osu.Framework.Platform;
 using osu.Framework.Screens;
+using osu.Game.Database;
 using osu.Game.Localisation;
 using osu.Game.Overlays.Settings.Sections.Maintenance;
 using osu.Game.Overlays.Settings.Entries;
@@ -18,6 +19,15 @@ namespace osu.Game.Overlays.Settings.Sections.General
 
         [Resolved]
         private OsuGame? game { get; set; }
+
+        [Resolved]
+        private RealmAccess realm { get; set; } = null!;
+
+        [Resolved(canBeNull: true)]
+        private IDialogOverlay? dialogOverlay { get; set; }
+
+        [Resolved]
+        private GameHost host { get; set; } = null!;
 
         [BackgroundDependencyLoader]
         private void load(Storage storage)
@@ -45,6 +55,54 @@ namespace osu.Game.Overlays.Settings.Sections.General
                     Value = new SettingsNote.Data(GeneralSettingsStrings.ChangeFolderLocationTooltip, SettingsNote.Type.Informational)
                 }
             }));
+
+            if (realm.IsSchemaV53)
+            {
+                Add(CreateItem(new NoteEntry
+                {
+                    Note =
+                    {
+                        Value = new SettingsNote.Data(
+                            @"Database schema: v53 (Tachyon-compatible, permanent). Pre-switch backups remain safely stored in your Torii folder.",
+                            SettingsNote.Type.Informational)
+                    }
+                }));
+            }
+            else
+            {
+                bool hasBackup = realm.TryGetNewerVersionBackupSize(out long backupBytes);
+                string backupHint = hasBackup
+                    ? $" Recoverable backup detected ({backupBytes / (1024d * 1024d):0.0} MB). Permanent one-way switch."
+                    : " Permanent one-way switch - DO NOT click unless you use Tachyon.";
+
+                Add(CreateItem(new ButtonEntry
+                {
+                    Caption = @"Switch to database v53 (Tachyon recovery)",
+                    Keywords = new[] { @"tachyon", @"realm", @"v53", @"53", @"maps", @"lost", @"missing", @"database", @"schema" },
+                    Dangerous = true,
+                    Action = () =>
+                    {
+                        long? bytes = realm.TryGetNewerVersionBackupSize(out long currentBytes) ? currentBytes : null;
+                        dialogOverlay?.Push(new SwitchRealmV53Dialog(bytes, () =>
+                        {
+                            realm.EnableSchemaV53AndScheduleRecovery();
+                            host.Exit();
+                        }));
+                    },
+                }));
+
+                Add(CreateItem(new NoteEntry
+                {
+                    AttachedToPrevious = true,
+                    Note =
+                    {
+                        Value = new SettingsNote.Data(
+                            "THIS BUTTON STANDS FOR: \"I SWITCHED TO TACHYON AND NOW I LOST ALL MY MAPS IN TORII AND WANT TO PLAY HERE WITH MY MAPS.\""
+                            + backupHint,
+                            SettingsNote.Type.Warning)
+                    }
+                }));
+            }
         }
     }
 }

@@ -141,7 +141,7 @@ namespace osu.Game.Overlays.Cosmetics
             bool onScreen = AnimationViewport == null
                             || AnimationViewport.ScreenSpaceDrawQuad.Intersects(ScreenSpaceDrawQuad);
 
-            bool potato = cosmetics?.StorePotatoMode.Value ?? false;
+            bool potato = Performance.PotatoMode.Active || Performance.LightweightInterface.Active || (cosmetics?.StorePotatoMode.Value ?? false);
 
             // Detail panel is always live; a grid card goes live on hover (unless
             // potato mode, which keeps the grid as still snapshots).
