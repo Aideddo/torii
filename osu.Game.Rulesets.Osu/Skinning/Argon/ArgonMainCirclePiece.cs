@@ -211,7 +211,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Argon
                                 .FadeOut(flash_in_duration);
                         }
 
-                        if (configHitLighting.Value)
+                        if (configHitLighting.Value && !osu.Game.Performance.PotatoMode.Active)
                         {
                             flash.HitLighting = true;
                             flash.FadeTo(1, flash_in_duration, Easing.OutQuint);

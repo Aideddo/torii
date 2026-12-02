@@ -98,7 +98,7 @@ namespace osu.Game.Overlays.Toolbar
                             CornerExponent = 3f,
                             BorderThickness = OsuColour.IsGlassTheme ? 1 : 0,
                             BorderColour = Color4.White.Opacity(0.18f),
-                            EdgeEffect = OsuColour.IsGlassTheme
+                            EdgeEffect = OsuColour.IsGlassTheme && !Performance.LightweightInterface.Active
                                 ? new EdgeEffectParameters
                                 {
                                     Type = EdgeEffectType.Shadow,

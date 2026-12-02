@@ -419,6 +419,7 @@ namespace osu.Game.Overlays.Toolbar
                             // salen ~19 taps. Identico en pantalla, como un tercio del trabajo.
                             BlurSigmaVector = new Vector2(8.6f, 3f),
                             FrameBufferScaleVector = new Vector2(0.2f, 0.6f),
+                            PreferActivePanelBackdrop = true,
                         }
                         : null,
                     solidBackground = new Box

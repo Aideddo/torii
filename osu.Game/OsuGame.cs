@@ -219,6 +219,10 @@ namespace osu.Game
         // Torii: surfaces pending gifts at calm menu moments (pairs with the points watcher).
         private osu.Game.Overlays.Cosmetics.ToriiGiftWatcher toriiGiftWatcher;
 
+        // Torii: server-driven community polls overlay + calm-screen watcher.
+        private osu.Game.Overlays.Cosmetics.ToriiPollOverlay toriiPollOverlay;
+        private osu.Game.Overlays.Cosmetics.ToriiPollWatcher toriiPollWatcher;
+
         protected ScalingContainer ScreenContainer { get; private set; }
 
         /// <summary>
@@ -476,33 +480,50 @@ namespace osu.Game
         protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent) =>
             Dependencies = new DependencyContainer(base.CreateChildDependencies(parent));
 
-        // Torii DARK GLASS: the scene capture buffer, non-null only while the glass theme is active.
+        // Torii DARK GLASS: the scene capture buffer and its single shared 0.2x pre-blurred sibling,
+        // non-null only while the glass theme is active.
         private BufferedContainer sceneCaptureBuffer;
+        private BufferedContainer sceneBlurBuffer;
+        private SceneBufferBackdropProvider sceneBackdropProvider;
 
         /// <summary>
         /// Torii DARK GLASS: wraps the scene (background + screens) in a <see cref="BufferedContainer"/> that
         /// draws the scene sharp to the screen while also keeping its texture, so glass panels can sample and
-        /// blur what sits behind them. Only done when the glass theme is active and Potato Mode is off; otherwise
-        /// the scene is returned untouched (zero overhead / zero regression risk for everyone else).
+        /// blur what sits behind them. Only done when the glass theme is active and LightweightInterface/PotatoMode
+        /// is off; bypassed completely during active gameplay for zero FBO overhead.
         /// </summary>
         private Drawable wrapSceneCaptureIfGlass(Drawable sceneContent)
         {
             // Torii: in VR the scene is split across compositor layers, which an off-screen scene capture would swallow.
-            if (!OsuColour.IsGlassTheme || Performance.PotatoMode.Active || VR.VRRuntime.IsVR)
+            if (!OsuColour.IsGlassTheme || Performance.LightweightInterface.Active || VR.VRRuntime.IsVR)
                 return sceneContent;
 
             sceneCaptureBuffer = new BufferedContainer(cachedFrameBuffer: false)
             {
                 RelativeSizeAxes = Axes.Both,
-                // A no-effect buffered container already blits its captured content to the screen exactly once
-                // (CurrentEffectBuffer == MainBuffer when no blur is applied), so the scene renders normally;
-                // the buffer is kept purely to be re-sampled by glass panels. DrawOriginal would add a second
-                // redundant full-screen blit per frame AND double the scene sampling inside every open panel.
                 RedrawOnScale = false,
+                ReleaseFrameBufferWhenNotDrawn = true,
                 Child = sceneContent,
             };
 
-            dependencies.CacheAs<IBackdropProvider>(new SceneBufferBackdropProvider(sceneCaptureBuffer));
+            var blurSource = sceneCaptureBuffer.CreateView();
+            blurSource.RelativeSizeAxes = Axes.Both;
+            blurSource.SynchronisedDrawQuad = true;
+
+            sceneBlurBuffer = new BufferedContainer(cachedFrameBuffer: false)
+            {
+                RelativeSizeAxes = Axes.Both,
+                BlurSigma = new Vector2(GlassBackdrop.DEFAULT_BLUR_SIGMA),
+                FrameBufferScale = new Vector2(0.2f),
+                RedrawOnScale = false,
+                ReleaseFrameBufferWhenNotDrawn = true,
+                AlwaysPresent = true,
+                Alpha = 0f,
+                Child = blurSource,
+            };
+
+            sceneBackdropProvider = new SceneBufferBackdropProvider(sceneCaptureBuffer, sceneBlurBuffer);
+            dependencies.CacheAs<IBackdropProvider>(sceneBackdropProvider);
             return sceneCaptureBuffer;
         }
 
@@ -1322,6 +1343,14 @@ namespace osu.Game
         /// </remarks>
         protected override bool OnKeyDown(KeyDownEvent e)
         {
+#if DEBUG
+            if (!e.Repeat && e.Key == osuTK.Input.Key.F7)
+            {
+                PreviewNextPoll();
+                return true;
+            }
+#endif
+
             if (Performance.DrawCensus.Enabled
                 && e.Key == osuTK.Input.Key.F11
                 && e.ControlPressed
@@ -1365,6 +1394,8 @@ namespace osu.Game
             else
                 toriiPointsWatcher?.ShowPreview();
         }
+
+        internal void PreviewNextPoll() => toriiPollOverlay?.PreviewNextPoll();
 #endif
 
         protected override void LoadComplete()
@@ -1451,22 +1482,39 @@ namespace osu.Game
             Dependencies.Cache(screenFrontLayer);
             screenFrontLayer.HoldLogoBelow.BindValueChanged(_ => updateLogoDepth());
 
-            AddRange(new Drawable[]
+            ScreenOffsetContainer = new Container
             {
-                ScreenOffsetContainer = new Container
+                RelativeSizeAxes = Axes.Both,
+                // Torii DARK GLASS: with the glass theme active (and LightweightInterface/Potato Mode off),
+                // capture the whole scene (background + screens) into a buffer so glass panels can sample it.
+                // El buffer va POR AFUERA del inset de la toolbar (ver screenInsetContainer)
+                // para que cubra la pantalla entera, franja de la barra incluida.
+                Child = wrapSceneCaptureIfGlass(screenInsetContainer = new Container
                 {
                     RelativeSizeAxes = Axes.Both,
-                    // Torii DARK GLASS: with the glass theme active (and Potato Mode off), capture the whole
-                    // scene (background + screens) into a buffer so glass panels can blur what's behind them.
-                    //
-                    // El buffer va POR AFUERA del inset de la toolbar (ver screenInsetContainer)
-                    // para que cubra la pantalla entera, franja de la barra incluida.
-                    Child = wrapSceneCaptureIfGlass(screenInsetContainer = new Container
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Child = ScreenContainer,
-                    }),
-                },
+                    Child = ScreenContainer,
+                }),
+            };
+
+            var rootChildren = new List<Drawable> { ScreenOffsetContainer };
+            if (sceneBlurBuffer != null)
+            {
+                // Runs directly after ScreenOffsetContainer finishes capturing the scene and BEFORE
+                // all top-level overlays, avoiding mid-render-pass FBO feedback and sharing one tiny
+                // 0.2x blur pass across every glass overlay.
+                rootChildren.Add(sceneBlurBuffer);
+
+                // Bypass both offscreen FBOs completely during active gameplay for zero FPS/latency penalty.
+                UserPlayingState.BindValueChanged(state =>
+                {
+                    bool playing = state.NewValue == LocalUserPlayingState.Playing;
+                    sceneCaptureBuffer.Bypass = playing;
+                    sceneBlurBuffer.AlwaysPresent = !playing;
+                }, true);
+            }
+
+            rootChildren.AddRange(new Drawable[]
+            {
                 overlayOffsetContainer = new Container
                 {
                     RelativeSizeAxes = Axes.Both,
@@ -1481,6 +1529,8 @@ namespace osu.Game
                 idleTracker,
                 new ConfineMouseTracker(),
             });
+
+            AddRange(rootChildren);
 
             // Load volume overlay before anything else, so users can adjust volume as soon as feasible after startup.
             loadComponentSingleFile(volume = new VolumeOverlay(), leftFloatingOverlayContent.Add, true);
@@ -1583,7 +1633,7 @@ namespace osu.Game
 
             // Torii: points-earned summary watcher. Hosts its own card layer; the
             // screen hooks below fire MarkPlayed()/OnMenu() at calm moments.
-            loadComponentSingleFile(toriiPointsWatcher = new osu.Game.Overlays.Cosmetics.ToriiPointsWatcher(), topMostOverlayContent.Add, true);
+            loadComponentSingleFile(toriiPointsWatcher = new osu.Game.Overlays.Cosmetics.ToriiPointsWatcher { Depth = -5 }, topMostOverlayContent.Add, true);
 
             // Torii: gift reveal overlay + its watcher (the watcher resolves the overlay).
             loadComponentSingleFile(new osu.Game.Overlays.Cosmetics.ToriiGiftOverlay(), topMostOverlayContent.Add, true);
@@ -1648,6 +1698,11 @@ namespace osu.Game
                 d.Anchor = Anchor.TopRight;
                 d.Origin = Anchor.TopRight;
             }), rightFloatingOverlayContent.Add, true);
+
+            // Torii: server-driven polls overlay + watcher (loaded after Notifications so deferred
+            // polls can post clickable reminders in the top-right tray).
+            loadComponentSingleFile(toriiPollOverlay = new osu.Game.Overlays.Cosmetics.ToriiPollOverlay { Depth = -1 }, topMostOverlayContent.Add, true);
+            loadComponentSingleFile(toriiPollWatcher = new osu.Game.Overlays.Cosmetics.ToriiPollWatcher(), Add, true);
 
             loadComponentSingleFile(legacyImportManager, Add);
 
@@ -2275,6 +2330,26 @@ namespace osu.Game
                 GlobalCursorDisplay.ShowCursor = (ScreenStack?.CurrentScreen as IOsuScreen)?.CursorVisible ?? false;
 
             updateAutoHideToolbar();
+
+            if (sceneBackdropProvider != null && sceneCaptureBuffer != null && sceneBlurBuffer != null)
+            {
+                bool playing = UserPlayingState.Value == LocalUserPlayingState.Playing;
+
+                if (playing)
+                {
+                    sceneCaptureBuffer.Bypass = true;
+                    sceneBlurBuffer.AlwaysPresent = false;
+                }
+                else
+                {
+                    var viewport = ScreenSpaceDrawQuad.AABBFloat;
+                    bool needBlurred = sceneBackdropProvider.HasVisibleBlurredConsumer(viewport);
+                    bool needScene = needBlurred || sceneBackdropProvider.HasVisibleSceneConsumer(viewport);
+
+                    sceneCaptureBuffer.Bypass = !needScene;
+                    sceneBlurBuffer.AlwaysPresent = needBlurred;
+                }
+            }
         }
 
         private void updateAutoHideToolbar()
@@ -2445,6 +2520,7 @@ namespace osu.Game
         protected virtual void ScreenChanged([CanBeNull] IOsuScreen current, [CanBeNull] IOsuScreen newScreen)
         {
             toriiPointsWatcher?.SetGameplay(newScreen is PlayerLoader or Player);
+            toriiPollWatcher?.SetCalmScreen(isCalmRevealScreen(newScreen));
 
             SentrySdk.ConfigureScope(scope =>
             {
@@ -2523,6 +2599,7 @@ namespace osu.Game
             {
                 toriiGiftWatcher?.MarkPlayed();
                 toriiPointsWatcher?.MarkPlayed();
+                toriiPollWatcher?.MarkPlayed();
             }
             else if (isCalmRevealScreen(newScreen))
                 revealOnCalmScreen();
@@ -2551,6 +2628,7 @@ namespace osu.Game
         {
             toriiGiftWatcher?.OnMenu();
             toriiPointsWatcher?.OnMenu();
+            toriiPollWatcher?.OnMenu();
         }
     }
 }

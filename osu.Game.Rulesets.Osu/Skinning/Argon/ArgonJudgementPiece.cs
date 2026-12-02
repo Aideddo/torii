@@ -34,7 +34,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Argon
         [BackgroundDependencyLoader]
         private void load()
         {
-            if (Result.IsHit())
+            if (Result.IsHit() && !osu.Game.Performance.PotatoMode.Active)
             {
                 AddInternal(ringExplosion = new RingExplosion(Result)
                 {

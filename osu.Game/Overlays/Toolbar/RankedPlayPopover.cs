@@ -101,7 +101,6 @@ namespace osu.Game.Overlays.Toolbar
             Width = panel_width;
             AutoSizeAxes = Axes.Y;
             Alpha = 0;
-            AlwaysPresent = true;
 
             Anchor = Anchor.TopLeft;
             Origin = Anchor.TopCentre;

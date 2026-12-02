@@ -42,6 +42,7 @@ namespace osu.Game.Screens.Edit.Timing
 
         // Functional editor metronome: keep firing even in Potato mode.
         protected override bool SuppressedByPotatoMode => false;
+        protected override bool SuppressedByLightweightInterface => false;
 
         [Resolved]
         private OverlayColourProvider overlayColourProvider { get; set; } = null!;
@@ -413,6 +414,7 @@ namespace osu.Game.Screens.Edit.Timing
 
             // Functional: plays the editor metronome tick, must keep firing in Potato mode.
             protected override bool SuppressedByPotatoMode => false;
+            protected override bool SuppressedByLightweightInterface => false;
 
             protected override void OnNewBeat(int beatIndex, TimingControlPoint timingPoint, EffectControlPoint effectPoint, ChannelAmplitudes amplitudes)
             {

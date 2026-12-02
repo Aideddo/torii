@@ -1,6 +1,9 @@
 ﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
+using System.Collections.Generic;
+using System.Threading;
 using osu.Framework.Graphics.Primitives;
 using osu.Framework.Utils;
 using osu.Game.Screens.Backgrounds;
@@ -12,6 +15,7 @@ using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Drawables;
+using osu.Game.Performance;
 using osuTK;
 using osuTK.Graphics;
 
@@ -43,7 +47,7 @@ namespace osu.Game.Screens.Select
         /// Hasta cuando hay que seguir redibujando el buffer. Cubre el crossfade de 300ms entre
         /// mapas: mientras el sprite hace su fade el contenido cambia en cada cuadro.
         /// </summary>
-        private double redrawUntil = double.PositiveInfinity;
+        private double redrawUntil;
 
         private Vector2 lastDrawSize;
 
@@ -54,11 +58,18 @@ namespace osu.Game.Screens.Select
         private BackgroundScreenStack? backgroundStack { get; set; }
 
         /// <summary>
-        /// Ultima geometria a la que alineamos, para saber cuando hay que rehacer el buffer.
+        /// Ultimo tamanio al que alineamos el buffer cacheado. El desplazamiento de parallax
+        /// mueve <see cref="buffered"/> en si (Position) sin cambiar su tamanio, logrando parallax
+        /// 1:1 en todos los paneles y wedges con CERO redibujos de FBO.
         /// </summary>
-        private Quad lastAlignedQuad;
+        private Vector2 lastAlignedSize;
+        private Vector2 lastAlignedPosition;
+
+        private readonly List<WeakReference<BufferedContainerView<Drawable>>> activeViews = new List<WeakReference<BufferedContainerView<Drawable>>>();
 
         private Drawable? currentContent;
+        private WorkingBeatmap? currentBeatmap;
+        private CancellationTokenSource? loadCancellation;
 
         public PanelBackdrop(float blurSigma)
         {
@@ -66,10 +77,18 @@ namespace osu.Game.Screens.Select
 
             InternalChild = buffered = new BufferedContainer(cachedFrameBuffer: true)
             {
-                RelativeSizeAxes = Axes.Both,
-                BlurSigma = new Vector2(blurSigma),
-                FrameBufferScale = new Vector2(0.5f),
+                // Anchor/Origin TopLeft con Axes.None: lo posicionamos y dimensionamos igual que el
+                // wallpaper real (que vive en ParallaxContainer). Al mover solo Position durante el
+                // parallax del mouse, el FBO cacheado NO se redibuja nunca (0 pasadas de blur).
+                RelativeSizeAxes = Axes.None,
+                Anchor = Anchor.TopLeft,
+                Origin = Anchor.TopLeft,
+                // Keep full 0.5x frost sharpness in normal mode (0 FBO redraws/frame in steady state);
+                // only downscale to 0.25x when LightweightInterface / PotatoMode is active.
+                BlurSigma = new Vector2(LightweightInterface.Active ? blurSigma * 0.5f : blurSigma),
+                FrameBufferScale = new Vector2(LightweightInterface.Active ? 0.25f : 0.5f),
                 RedrawOnScale = false,
+                ReleaseFrameBufferWhenNotDrawn = true,
                 // renderiza el buffer pero no pinta nada en pantalla (wallpaper real intacto)
                 AlwaysPresent = true,
                 Alpha = 0f,
@@ -99,42 +118,77 @@ namespace osu.Game.Screens.Select
         {
             var beatmap = e.NewValue;
 
+            if (currentBeatmap != null && beatmap != null && currentBeatmap.BeatmapInfo.BackgroundEquals(beatmap.BeatmapInfo))
+                return;
+
+            currentBeatmap = beatmap;
+
+            loadCancellation?.Cancel();
+            loadCancellation = null;
+
             var previous = currentContent;
             currentContent = null;
 
-            // si el mapa no tiene imagen de fondo, no cargamos nada: queda el Box oscuro base (evita el
-            // gradiente default brillante de lazer que reventaba las dificultades).
-            // Cualquier camino que cambie lo que hay adentro tiene que abrir la ventana de
-            // redibujado, este o no el sprite: el fade del anterior tambien es contenido que cambia.
-            redrawUntil = Time.Current + 320;
-
             if (beatmap == null || string.IsNullOrEmpty(beatmap.Metadata?.BackgroundFile))
             {
-                previous?.FadeOut(300, Easing.OutQuint).Expire();
+                if (previous != null)
+                {
+                    previous.FadeOut(300, Easing.OutQuint).Expire();
+                    redrawUntil = Time.Current + 320;
+                }
+                else
+                {
+                    // Initial empty background needs at least one redraw of the dark base box.
+                    buffered.ForceRedraw();
+                }
+
                 return;
             }
+
+            redrawUntil = Time.Current + 320;
 
             var newSprite = new BeatmapBackgroundSprite(beatmap)
             {
                 RelativeSizeAxes = Axes.Both,
                 Anchor = Anchor.Centre,
                 Origin = Anchor.Centre,
-                FillMode = FillMode.Fill,
+                FillMode = FillMode.Stretch,
                 Alpha = 0f,
             };
             currentContent = newSprite;
 
+            var cts = loadCancellation = new CancellationTokenSource();
+
             // GetBackground() (disco + upload de textura) corre en el hilo async, no traba el update thread.
             LoadComponentAsync(newSprite, loaded =>
             {
+                if (cts.IsCancellationRequested)
+                {
+                    loaded.Dispose();
+                    return;
+                }
+
+                foreach (var child in spriteContainer)
+                {
+                    if (child.LifetimeEnd == double.MaxValue)
+                        child.FadeOut(300, Easing.OutQuint).Expire();
+                }
+
                 spriteContainer.Add(loaded);
                 loaded.FadeIn(300, Easing.OutQuint);
-                previous?.FadeOut(300, Easing.OutQuint).Expire();
+                lastAlignedSize = default;
 
                 // La carga es async: cuando termina, la ventana que abrimos al pedir el mapa ya
                 // pudo haberse cerrado. La reabrimos desde ahora, que es cuando arranca el fade.
                 redrawUntil = Time.Current + 320;
-            });
+            }, cts.Token);
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            loadCancellation?.Cancel();
+            loadCancellation = null;
+            base.Dispose(isDisposing);
         }
 
         protected override void Update()
@@ -147,8 +201,9 @@ namespace osu.Game.Screens.Select
             // Ojo con el orden: Update() del padre corre antes del UpdateSubTree de los hijos, asi
             // que el ForceRedraw de este cuadro habilita el update de los hijos a tiempo. Sin eso
             // el fade quedaria congelado, porque con el buffer cacheado los hijos ni se actualizan.
-            bool resized = DrawSize != lastDrawSize;
-            lastDrawSize = DrawSize;
+            bool resized = !Precision.AlmostEquals(DrawSize, lastDrawSize, 1f);
+            if (resized)
+                lastDrawSize = DrawSize;
 
             // Si la geometria del wallpaper cambio (parallax, transicion de pantalla, resize),
             // el frost cacheado quedo sampleado en la posicion vieja: hay que rehacerlo.
@@ -185,33 +240,71 @@ namespace osu.Game.Screens.Select
         {
             var real = (backgroundStack?.CurrentScreen as BackgroundScreenBeatmap)?.BackgroundSprite;
 
-            // Sin fondo real (transiciones de pantalla, test scenes, o todavia cargando) el
-            // sprite se queda con su Fill de siempre: desalineado, pero cubriendo. Nunca lo
-            // dejamos a medio configurar.
+            // Sin fondo real (transiciones de pantalla, test scenes, o todavia cargando):
+            // cubrir la pantalla entera para que el fondo base oscuro llene todos los paneles.
             if (real == null || !real.IsLoaded || currentContent is not Drawable sprite || !sprite.IsLoaded)
+            {
+                if (DrawSize.X <= 0 || DrawSize.Y <= 0)
+                    return false;
+
+                bool fallbackSizeChanged = !Precision.AlmostEquals(DrawSize, lastAlignedSize, 1f);
+                if (fallbackSizeChanged || !Precision.AlmostEquals(Vector2.Zero, lastAlignedPosition, 0.01f))
+                {
+                    lastAlignedPosition = Vector2.Zero;
+                    buffered.Position = Vector2.Zero;
+                    invalidateActiveViews();
+                }
+
+                if (fallbackSizeChanged)
+                {
+                    lastAlignedSize = DrawSize;
+                    buffered.Size = DrawSize;
+                    return true;
+                }
+
                 return false;
+            }
 
             var quad = real.ScreenSpaceDrawQuad;
+            var topLeft = ToLocalSpace(quad.TopLeft);
+            var targetSize = ToLocalSpace(quad.BottomRight) - topLeft;
 
-            bool cambio = !Precision.AlmostEquals(quad.TopLeft, lastAlignedQuad.TopLeft)
-                          || !Precision.AlmostEquals(quad.BottomRight, lastAlignedQuad.BottomRight);
-
-            if (!cambio)
+            if (targetSize.X <= 0 || targetSize.Y <= 0)
                 return false;
 
-            lastAlignedQuad = quad;
+            // Parallax del mouse: trasladamos buffered.Position 1:1 en cada cuadro y solo invalidamos
+            // el DrawNode de las vistas (SynchronisedDrawQuad lee buffered.ScreenSpaceDrawQuad).
+            // El FBO cacheado NO se redibuja ni se re-blurea salvo que cambie el TAMANIO real.
+            bool posChanged = !Precision.AlmostEquals(topLeft, lastAlignedPosition, 0.01f);
+            bool sizeChanged = !Precision.AlmostEquals(targetSize, lastAlignedSize, 1f);
 
-            var topLeft = spriteContainer.ToLocalSpace(quad.TopLeft);
-            var bottomRight = spriteContainer.ToLocalSpace(quad.BottomRight);
+            if (posChanged)
+            {
+                lastAlignedPosition = topLeft;
+                buffered.Position = topLeft;
+            }
 
-            sprite.RelativeSizeAxes = Axes.None;
-            sprite.FillMode = FillMode.Stretch;
-            sprite.Anchor = Anchor.TopLeft;
-            sprite.Origin = Anchor.TopLeft;
-            sprite.Position = topLeft;
-            sprite.Size = bottomRight - topLeft;
+            if (sizeChanged)
+            {
+                lastAlignedSize = targetSize;
+                buffered.Size = targetSize;
+            }
 
-            return true;
+            if (posChanged || sizeChanged)
+                invalidateActiveViews();
+
+            return sizeChanged;
+        }
+
+        private void invalidateActiveViews()
+        {
+            for (int i = activeViews.Count - 1; i >= 0; i--)
+            {
+                if (activeViews[i].TryGetTarget(out var view))
+                    view.Invalidate(Invalidation.DrawNode);
+                else
+                    activeViews.RemoveAt(i);
+            }
         }
 
         public BufferedContainerView<Drawable> CreateView()
@@ -219,6 +312,7 @@ namespace osu.Game.Screens.Select
             var view = buffered.CreateView();
             view.SynchronisedDrawQuad = true;
             view.DisplayOriginalEffects = true; // dibujar el buffer YA blureado
+            activeViews.Add(new WeakReference<BufferedContainerView<Drawable>>(view));
             return view;
         }
     }

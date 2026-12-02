@@ -92,6 +92,37 @@ namespace osu.Game.Overlays.Cosmetics
             activeCard?.SetGameplay(gameplay);
         }
 
+        /// <summary>
+        /// Advances the persisted feed cursor past a ledger entry already celebrated
+        /// locally (e.g. a completed survey) so the background feed poll never duplicates it.
+        /// </summary>
+        public void ConsumeThrough(int ledgerId)
+        {
+            if (cursor != null && ledgerId > cursor.Value)
+                cursor.Value = ledgerId;
+        }
+
+        /// <summary>
+        /// Updates local points balance, advances the ledger cursor, and displays the
+        /// unified PointsEarnedCard for a completed survey reward.
+        /// </summary>
+        public void CelebratePollReward(int points, int pollId, int balance, int ledgerId = 0, bool persistBalance = true)
+        {
+            if (persistBalance && ledgerId > 0)
+                ConsumeThrough(ledgerId);
+
+            if (persistBalance && cosmetics != null && balance > 0)
+                cosmetics.PointsBalance.Value = balance;
+
+            if (points > 0)
+            {
+                showCard(new[]
+                {
+                    new PointsEarnedCard.Line(points, "poll", $"poll:{pollId}")
+                }, balance);
+            }
+        }
+
         private void showCard(IEnumerable<PointsEarnedCard.Line> lines, int balance)
         {
             activeCard?.Dismiss();

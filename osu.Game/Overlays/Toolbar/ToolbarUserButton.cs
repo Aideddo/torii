@@ -93,7 +93,7 @@ namespace osu.Game.Overlays.Toolbar
                         : 32),
                     Anchor = Anchor.CentreLeft,
                     Origin = Anchor.CentreLeft,
-                    EdgeEffect = OsuColour.IsGlassTheme
+                    EdgeEffect = OsuColour.IsGlassTheme || Performance.LightweightInterface.Active
                         ? default
                         : new EdgeEffectParameters
                         {

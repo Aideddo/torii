@@ -50,22 +50,26 @@ namespace osu.Game.Screens.Menu
                         new CircularContainer
                         {
                             RelativeSizeAxes = Axes.Both,
-                            Masking = true,
-                            EdgeEffect = new EdgeEffectParameters
-                            {
-                                Radius = 75,
-                                Type = EdgeEffectType.Shadow,
-                                Colour = OsuColour.Gray(0.04f).Opacity(0.3f),
-                            },
-                            Children = new Drawable[]
-                            {
-                                new Box
+                            Masking = !Performance.LightweightInterface.Active,
+                            EdgeEffect = Performance.LightweightInterface.Active
+                                ? default
+                                : new EdgeEffectParameters
                                 {
-                                    RelativeSizeAxes = Axes.Both,
-                                    AlwaysPresent = true,
-                                    Alpha = 0,
+                                    Radius = 75,
+                                    Type = EdgeEffectType.Shadow,
+                                    Colour = OsuColour.Gray(0.04f).Opacity(0.3f),
                                 },
-                            }
+                            Children = Performance.LightweightInterface.Active
+                                ? System.Array.Empty<Drawable>()
+                                : new Drawable[]
+                                {
+                                    new Box
+                                    {
+                                        RelativeSizeAxes = Axes.Both,
+                                        AlwaysPresent = true,
+                                        Alpha = 0,
+                                    },
+                                }
                         },
                     }
                 },

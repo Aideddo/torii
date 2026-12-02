@@ -111,8 +111,20 @@ namespace osu.Game.Graphics.Backgrounds
                 return;
             }
 
+            if (DrawWidth <= 0 || DrawHeight <= 0)
+            {
+                populatedStill = false;
+                return;
+            }
+
+            if (DrawColourInfo.Colour.MaxAlpha <= 0.001f)
+                return;
+
             if (CreateNewTriangles)
                 addTriangles(false);
+
+            if (parts.Count == 0)
+                return;
 
             float elapsedSeconds = (float)Time.Elapsed / 1000;
 
@@ -122,17 +134,17 @@ namespace osu.Game.Graphics.Backgrounds
             // Since position is relative, the velocity needs to scale inversely with DrawHeight.
             float movedDistance = -elapsedSeconds * Velocity * base_velocity / DrawHeight;
 
-            for (int i = 0; i < parts.Count; i++)
+            for (int i = parts.Count - 1; i >= 0; i--)
             {
                 TriangleParticle newParticle = parts[i];
 
-                newParticle.Position.Y += Math.Max(0.5f, parts[i].SpeedMultiplier) * movedDistance;
+                newParticle.Position.Y += Math.Max(0.5f, newParticle.SpeedMultiplier) * movedDistance;
 
-                parts[i] = newParticle;
-
-                float bottomPos = parts[i].Position.Y + triangle_size * ScaleAdjust * 0.82f / DrawHeight;
+                float bottomPos = newParticle.Position.Y + triangle_size * ScaleAdjust * 0.82f / DrawHeight;
                 if (bottomPos < 0)
                     parts.RemoveAt(i);
+                else
+                    parts[i] = newParticle;
             }
 
             Invalidate(Invalidation.DrawNode);

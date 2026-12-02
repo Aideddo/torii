@@ -131,6 +131,7 @@ namespace osu.Game.Screens.Footer
                 background = new GlassBackdrop
                 {
                     RelativeSizeAxes = Axes.Both,
+                    PreferActivePanelBackdrop = true,
                     TintColour = colourProvider.Background5.Opacity(ThemeAware.GlassAlpha(0.75f)) // torii dark glass
                 },
                 buttonsGrid = new GridContainer

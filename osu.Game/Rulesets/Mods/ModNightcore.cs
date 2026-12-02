@@ -105,6 +105,7 @@ namespace osu.Game.Rulesets.Mods
 
             // Functional: plays the nightcore mod's added beats, must keep firing in Potato mode.
             protected override bool SuppressedByPotatoMode => false;
+            protected override bool SuppressedByLightweightInterface => false;
 
             protected override void OnNewBeat(int beatIndex, TimingControlPoint timingPoint, EffectControlPoint effectPoint, ChannelAmplitudes amplitudes)
             {

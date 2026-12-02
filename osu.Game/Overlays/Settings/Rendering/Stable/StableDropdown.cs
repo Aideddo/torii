@@ -77,8 +77,10 @@ namespace osu.Game.Overlays.Settings.Rendering.Stable
                         Child = dropdown = new OptionsDropdown(entry)
                         {
                             RelativeSizeAxes = Axes.X,
-                            Current = entry.Current,
+                            // ItemSource must be assigned before Current so ensureItemSelectionIsValid()
+                            // does not overwrite entry.Current before async items populate (e.g. LayoutSettings).
                             ItemSource = entry.ItemSource,
+                            Current = entry.Current,
                             AlwaysShowSearchBar = entry.AlwaysShowSearchBar,
                             AllowNonContiguousMatching = entry.AllowNonContiguousMatching,
                         },

@@ -92,7 +92,9 @@ namespace osu.Game.Overlays.Toolbar
                 MaskingSmoothness = 1.4f,
                 BorderThickness = 1f,
                 BorderColour = coin_gold.Opacity(0.45f),
-                EdgeEffect = new EdgeEffectParameters
+                EdgeEffect = Performance.LightweightInterface.Active
+                    ? default
+                    : new EdgeEffectParameters
                 {
                     Type = EdgeEffectType.Shadow,
                     Radius = 8,

@@ -56,6 +56,7 @@ namespace osu.Game.Screens.Select
 
         private Container contentPaddingContainer = null!;
         protected Container Content { get; private set; } = null!;
+
         private IBindable<bool> legacySongSelect = null!;
 
         protected bool IsLegacySongSelectAppearance => legacySongSelect.Value && (this is PanelBeatmap || this is PanelBeatmapStandalone);
@@ -127,77 +128,97 @@ namespace osu.Game.Screens.Select
                 X = CORNER_RADIUS,
             };
 
-            var layers = new[]
-                {
-                    backgroundContainer = new Container
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                    },
-                    iconContainer = new Container
-                    {
-                        Anchor = Anchor.CentreLeft,
-                        Origin = Anchor.CentreLeft,
-                        AutoSizeAxes = Axes.Both,
-                    },
-                    contentPaddingContainer = new Container
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Child = Content = new Container
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            CornerRadius = CORNER_RADIUS,
-                            Masking = true,
-                        },
-                    },
-                    hoverLayer = new Box
-                    {
-                        Alpha = 0,
-                        Colour = colours.Blue.Opacity(0.1f),
-                        Blending = BlendingParameters.Additive,
-                        RelativeSizeAxes = Axes.Both,
-                    },
-                    selectionLayer = new PulsatingBox
-                    {
-                        Alpha = 0,
-                        RelativeSizeAxes = Axes.Both,
-                        Width = 0.8f,
-                        Blending = BlendingParameters.Additive,
-                        Anchor = Anchor.TopRight,
-                        Origin = Anchor.TopRight,
-                    },
-                    keyboardSelectionLayer = new Box
-                    {
-                        Alpha = 0,
-                        Colour = ColourInfo.GradientHorizontal(colourProvider.Highlight1.Opacity(0.1f), colourProvider.Highlight1.Opacity(0.4f)),
-                        Blending = BlendingParameters.Additive,
-                        RelativeSizeAxes = Axes.Both,
-                    },
-                    activationFlash = new Box
-                    {
-                        Colour = Color4.White.Opacity(0.4f),
-                        Blending = BlendingParameters.Additive,
-                        Alpha = 0f,
-                        RelativeSizeAxes = Axes.Both,
-                    },
-                    new HoverSounds(),
-                };
-
-            // Torii: with the lightweight interface a panel is drawn into a frame buffer, and again only when something in it changes.
-            // A panel is a dozen masked and blended layers, each of which splits draw batches; a carousel of them is most of what
-            // song select costs to draw. Not possible otherwise: the frosted glass shows what's behind the panel wherever it is, and
-            // the selection pulses and triangles move on every frame.
-            if (LightweightInterface.Active)
+            backgroundContainer = new Container
             {
-                TopLevelContent.Child = new BufferedContainer(cachedFrameBuffer: true)
+                RelativeSizeAxes = Axes.Both,
+            };
+            iconContainer = new Container
+            {
+                Anchor = Anchor.CentreLeft,
+                Origin = Anchor.CentreLeft,
+                AutoSizeAxes = Axes.Both,
+            };
+            contentPaddingContainer = new Container
+            {
+                RelativeSizeAxes = Axes.Both,
+                Child = Content = new Container
                 {
                     RelativeSizeAxes = Axes.Both,
-                    TrackSubtreeChanges = true,
-                    ReleaseFrameBufferWhenNotDrawn = true,
-                    Children = layers,
+                    CornerRadius = CORNER_RADIUS,
+                    Masking = true,
+                },
+            };
+
+            hoverLayer = new Box
+            {
+                Alpha = 0,
+                Colour = colours.Blue.Opacity(0.1f),
+                Blending = BlendingParameters.Additive,
+                RelativeSizeAxes = Axes.Both,
+            };
+            selectionLayer = new PulsatingBox
+            {
+                Alpha = 0,
+                RelativeSizeAxes = Axes.Both,
+                Width = 0.8f,
+                Blending = BlendingParameters.Additive,
+                Anchor = Anchor.TopRight,
+                Origin = Anchor.TopRight,
+            };
+            keyboardSelectionLayer = new Box
+            {
+                Alpha = 0,
+                Colour = ColourInfo.GradientHorizontal(colourProvider.Highlight1.Opacity(0.1f), colourProvider.Highlight1.Opacity(0.4f)),
+                Blending = BlendingParameters.Additive,
+                RelativeSizeAxes = Axes.Both,
+            };
+            activationFlash = new Box
+            {
+                Colour = Color4.White.Opacity(0.4f),
+                Blending = BlendingParameters.Additive,
+                Alpha = 0f,
+                RelativeSizeAxes = Axes.Both,
+            };
+
+            // Torii: with the lightweight/potato interface the static panel body is cached in one frame buffer,
+            // while live additive hover/selection/flash overlays sit outside so hovering/selecting never triggers FBO redraws.
+            if (LightweightInterface.Active)
+            {
+                TopLevelContent.Children = new Drawable[]
+                {
+                    new BufferedContainer(cachedFrameBuffer: true)
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                        TrackSubtreeChanges = true,
+                        ReleaseFrameBufferWhenNotDrawn = true,
+                        Children = new Drawable[]
+                        {
+                            backgroundContainer,
+                            iconContainer,
+                            contentPaddingContainer,
+                        },
+                    },
+                    hoverLayer,
+                    selectionLayer,
+                    keyboardSelectionLayer,
+                    activationFlash,
+                    new HoverSounds(),
                 };
             }
             else
-                TopLevelContent.Children = layers;
+            {
+                TopLevelContent.Children = new Drawable[]
+                {
+                    backgroundContainer,
+                    iconContainer,
+                    contentPaddingContainer,
+                    hoverLayer,
+                    selectionLayer,
+                    keyboardSelectionLayer,
+                    activationFlash,
+                    new HoverSounds(),
+                };
+            }
 
             legacySongSelect = new BindableBool(false);
         }
@@ -353,8 +374,6 @@ namespace osu.Game.Screens.Select
             base.PrepareForUse();
             Height = item?.DrawHeight ?? Height;
 
-            Height = item?.DrawHeight ?? Height;
-
             // Slightly offset the flash animation based on the panel depth.
             // This assumes a minimum depth of -2 (groups).
             selectionLayer.DepthLayer = -Item!.DepthLayer;
@@ -413,29 +432,36 @@ namespace osu.Game.Screens.Select
                 return;
             }
 
-            var edgeEffectColour = accentColour ?? Color4.White;
-
-            if (selectedOrExpanded)
+            if (LightweightInterface.Active)
             {
-                TopLevelContent.EdgeEffect = new EdgeEffectParameters
-                {
-                    Type = EdgeEffectType.Shadow,
-                    Radius = 2f,
-                    Hollow = true,
-                };
+                TopLevelContent.EdgeEffect = default;
             }
             else
             {
-                TopLevelContent.EdgeEffect = new EdgeEffectParameters
-                {
-                    Type = EdgeEffectType.Shadow,
-                    Radius = 4f,
-                    Hollow = true,
-                    Offset = new Vector2(0f, 1f),
-                };
-            }
+                var edgeEffectColour = accentColour ?? Color4.White;
 
-            TopLevelContent.FadeEdgeEffectTo(selectedOrExpanded ? edgeEffectColour.Opacity(0.8f) : Color4.Black.Opacity(0.2f), animated ? DURATION : 0, Easing.OutQuint);
+                if (selectedOrExpanded)
+                {
+                    TopLevelContent.EdgeEffect = new EdgeEffectParameters
+                    {
+                        Type = EdgeEffectType.Shadow,
+                        Radius = 2f,
+                        Hollow = true,
+                    };
+                }
+                else
+                {
+                    TopLevelContent.EdgeEffect = new EdgeEffectParameters
+                    {
+                        Type = EdgeEffectType.Shadow,
+                        Radius = 4f,
+                        Hollow = true,
+                        Offset = new Vector2(0f, 1f),
+                    };
+                }
+
+                TopLevelContent.FadeEdgeEffectTo(selectedOrExpanded ? edgeEffectColour.Opacity(0.8f) : Color4.Black.Opacity(0.2f), animated ? DURATION : 0, Easing.OutQuint);
+            }
 
             if (selectedOrExpanded)
                 selectionLayer.FadeIn(100, Easing.OutQuint);

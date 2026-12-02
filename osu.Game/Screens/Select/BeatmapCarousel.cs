@@ -115,7 +115,7 @@ namespace osu.Game.Screens.Select
         public BeatmapCarousel()
         {
             DebounceDelay = 100;
-            DistanceOffscreenToPreload = 100;
+            DistanceOffscreenToPreload = Performance.PotatoMode.Active ? 20 : Performance.LightweightInterface.Active ? 50 : 100;
 
             // Account for the osu! logo being in the way.
             Scroll.ScrollbarPaddingBottom = 70;

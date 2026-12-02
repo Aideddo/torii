@@ -117,12 +117,18 @@ namespace osu.Game.Screens.Backgrounds
             if (Background != null)
             {
                 newDepth = Background.Depth + 1;
-                Background.FadeOut(250);
-                Background.Expire();
+                if (PotatoMode.Active)
+                    Background.Expire();
+                else
+                {
+                    Background.FadeOut(250);
+                    Background.Expire();
+                }
             }
 
             b.Depth = newDepth;
-            b.FadeInFromZero(500, Easing.OutQuint);
+            if (!PotatoMode.Active)
+                b.FadeInFromZero(500, Easing.OutQuint);
             dimmable.Background = Background = b;
         }
 

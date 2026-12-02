@@ -109,6 +109,7 @@ namespace osu.Game.Screens.Select
 
             Background = chevronBackground = new GlassBackdrop
             {
+                PreferPanelBackdrop = true,
                 TintColour = colourProvider.Background2.Opacity(ThemeAware.GlassAlpha(0.75f)),
                 Alpha = 0f,
             };
