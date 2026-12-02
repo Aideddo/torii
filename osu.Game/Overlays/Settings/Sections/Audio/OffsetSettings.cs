@@ -27,6 +27,13 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
                 new AudioOffsetAdjustControl { Current = config.GetBindable<double>(OsuSetting.AudioOffset) },
                 CreateItem(new CheckboxEntry
                 {
+                    Caption = @"Auto-detect device audio offset",
+                    HintText = @"Uses your audio device's measured output buffer latency to apply an optimal universal offset. Unchecking restores your previous offset.",
+                    Keywords = new[] { @"auto", @"detect", @"device", @"optimal", @"latency", @"wasapi", @"offset" },
+                    Current = config.GetBindable<bool>(OsuSetting.ToriiAutoDeviceAudioOffset),
+                }),
+                CreateItem(new CheckboxEntry
+                {
                     Caption = AudioSettingsStrings.AdjustBeatmapOffsetAutomatically,
                     HintText = AudioSettingsStrings.AdjustBeatmapOffsetAutomaticallyTooltip,
                     Current = config.GetBindable<bool>(OsuSetting.AutomaticallyAdjustBeatmapOffset),

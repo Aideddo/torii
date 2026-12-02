@@ -524,6 +524,7 @@ namespace osu.Game
 
             dependencies.Cache(SessionStatics = new SessionStatics());
             dependencies.Cache(hitErrorTracker = new SessionAverageHitErrorTracker());
+            base.Content.Add(new Audio.ToriiAutoAudioOffsetController());
 
             // Torii: glass es el theme default nuevo. una sola vez, a quien venia en el Torii clasico (el
             // default viejo, ahora "Torii Legacy") lo pasamos a glass y marcamos el popup de aviso. el que

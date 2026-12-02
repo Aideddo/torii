@@ -335,6 +335,9 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.ToriiNovaRendererMigrated, false);
             // Torii: one-time migration moving anyone stuck in legacy audio mode back to WASAPI low-latency.
             SetDefault(OsuSetting.ToriiWasapiDefaultMigrated, false);
+            // Torii: opt-in automatic universal audio offset computed from active audio device output latency.
+            SetDefault(OsuSetting.ToriiAutoDeviceAudioOffset, false);
+            SetDefault(OsuSetting.ToriiSavedManualAudioOffset, 0.0, -500.0, 500.0, 1);
 
             // torii: key debounce anti-chatter. dropea el re-press de una tecla de gameplay que cae
             // dentro del umbral despues de su ultimo release (el doble-tap fantasma de teclados
@@ -779,6 +782,8 @@ namespace osu.Game.Configuration
         ToriiInputAudioHzRetunedWeakQuad,
         ToriiNovaRendererMigrated,
         ToriiWasapiDefaultMigrated,
+        ToriiAutoDeviceAudioOffset,
+        ToriiSavedManualAudioOffset,
         ToriiKeyDebounceEnabled,
         ToriiKeyDebounceThresholdMs,
         ToriiRenderResolution,
