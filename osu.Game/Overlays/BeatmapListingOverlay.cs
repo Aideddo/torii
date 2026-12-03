@@ -437,7 +437,7 @@ namespace osu.Game.Overlays
         /// </summary>
         private readonly Queue<(Drawable card, FillFlowContainer<Drawable> target)> pendingCards = new Queue<(Drawable, FillFlowContainer<Drawable>)>();
 
-        private const int cards_added_per_frame = 1;
+        private const int cards_added_per_frame = 4;
 
         private void addPendingCards()
         {

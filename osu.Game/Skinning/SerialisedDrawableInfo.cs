@@ -99,6 +99,9 @@ namespace osu.Game.Skinning
         /// <returns>The new instance.</returns>
         public Drawable CreateInstance()
         {
+            if (Type == null || !typeof(ISerialisableDrawable).IsAssignableFrom(Type))
+                return Drawable.Empty();
+
             try
             {
                 Drawable d = (Drawable)Activator.CreateInstance(Type)!;
@@ -107,7 +110,7 @@ namespace osu.Game.Skinning
             }
             catch (Exception e)
             {
-                Logger.Error(e, $"Unable to create skin component {Type.Name}");
+                Logger.Log($"Skipping incompatible skin component {Type.Name}: {e.Message}", LoggingTarget.Runtime, LogLevel.Important);
                 return Drawable.Empty();
             }
         }

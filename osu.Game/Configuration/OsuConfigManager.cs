@@ -212,7 +212,8 @@ namespace osu.Game.Configuration
             // Audio
             SetDefault(OsuSetting.VolumeInactive, 0.25, 0, 1, 0.01);
 
-            SetDefault(OsuSetting.HitsoundVolume, 0.6, 0, 1, 0.01);
+            // Torii: give hitsounds +3 dB separation above VolumeMusic (0.6) by default so hits cut cleanly through dense tracks.
+            SetDefault(OsuSetting.HitsoundVolume, 0.85, 0, 1, 0.01);
 
             SetDefault(OsuSetting.MenuVoice, true);
             SetDefault(OsuSetting.MenuMusic, true);

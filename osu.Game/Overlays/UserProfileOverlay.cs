@@ -123,30 +123,42 @@ namespace osu.Game.Overlays
                 }
                 : Array.Empty<ProfileSection>();
 
-            if (!sameUser)
-                changeOverlayColours(OverlayColourScheme.Pink.GetHue());
-
-            recreateBaseContent();
-
             if (API.State.Value != APIState.Offline)
             {
+                // Torii: defer building ProfileSectionsContainer & applying colour scheme until GetUserRequest returns
+                // so profiles with a custom ProfileHue don't build and tear down the entire header + sections twice.
+                Clear();
+                sectionsContainer = null;
+                tabs = null;
+
                 userReq = user.OnlineID > 1 ? new GetUserRequest(user.OnlineID, ruleset) : new GetUserRequest(user.Username, ruleset);
                 userReq.Success += u => userLoadComplete(u, ruleset);
 
                 API.Queue(userReq);
                 loadingLayer.Show();
             }
+            else
+            {
+                if (!sameUser)
+                    changeOverlayColours(OverlayColourScheme.Pink.GetHue());
+
+                recreateBaseContent();
+            }
         }
 
         private void userLoadComplete(APIUser loadedUser, IRulesetInfo? userRuleset)
         {
-            Debug.Assert(sections != null && sectionsContainer != null && tabs != null);
+            Debug.Assert(sections != null);
 
-            // reuse header and content if same colour scheme, otherwise recreate both.
+            // Apply the user's colour scheme once, then build the base content once.
             int profileHue = loadedUser.ProfileHue ?? OverlayColourScheme.Pink.GetHue();
 
-            if (changeOverlayColours(profileHue))
+            bool coloursChanged = changeOverlayColours(profileHue);
+
+            if (coloursChanged || sectionsContainer == null || tabs == null)
                 recreateBaseContent();
+
+            Debug.Assert(sectionsContainer != null && tabs != null);
 
             // torii: los modos de perfil exclusivos del server (osurx/osuap/taikorx) no existen en
             // el RulesetStore — se resuelven al RulesetInfo fake del registry de variants.

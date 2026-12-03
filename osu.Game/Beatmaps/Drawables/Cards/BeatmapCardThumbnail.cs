@@ -9,6 +9,7 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Game.Beatmaps.Drawables.Cards.Buttons;
 using osu.Game.Overlays;
+using osu.Game.Performance;
 using osu.Framework.Graphics.UserInterface;
 using osuTK;
 
@@ -37,9 +38,14 @@ namespace osu.Game.Beatmaps.Drawables.Cards
 
         public BeatmapCardThumbnail(IBeatmapSetInfo beatmapSetInfo, IBeatmapSetOnlineInfo onlineInfo, bool keepLoaded = false)
         {
+            // Torii: keep thumbnails alive while scrolling through a listing so scrolling back up
+            // doesn't immediately purge textures and re-fetch them over HTTP after 1 second off-screen.
+            double timeBeforeLoad = keepLoaded ? 0 : (LightweightInterface.Active ? 250 : 120);
+            double timeBeforeUnload = keepLoaded ? double.MaxValue : (LightweightInterface.Active ? 10_000 : 60_000);
+
             InternalChildren = new Drawable[]
             {
-                new UpdateableOnlineBeatmapSetCover(BeatmapSetCoverType.List, keepLoaded ? 0 : 500, keepLoaded ? double.MaxValue : 1000)
+                new UpdateableOnlineBeatmapSetCover(BeatmapSetCoverType.List, timeBeforeLoad, timeBeforeUnload)
                 {
                     RelativeSizeAxes = Axes.Both,
                     OnlineInfo = onlineInfo
