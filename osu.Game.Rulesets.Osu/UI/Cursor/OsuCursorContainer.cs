@@ -182,10 +182,18 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
             }
         }
 
+        protected override bool OnMouseMove(MouseMoveEvent e)
+        {
+            bool result = base.OnMouseMove(e);
+            ActiveCursor.RecordMotionBlurSample();
+            return result;
+        }
+
         public override bool HandlePositionalInput => true; // OverlayContainer will set this false when we go hidden, but we always want to receive input.
 
         protected override void PopIn()
         {
+            ActiveCursor.ResetMotionBlur();
             fadeContainer.FadeTo(1, 300, Easing.OutQuint);
             ActiveCursor.ScaleTo(1f, 400, Easing.OutQuint);
         }

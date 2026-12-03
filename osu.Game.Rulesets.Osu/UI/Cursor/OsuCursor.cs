@@ -12,6 +12,7 @@ using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
+using osu.Game.Graphics.Cursor;
 using osu.Game.Rulesets.Osu.Skinning;
 using osu.Game.Screens.Play;
 using osu.Game.Skinning;
@@ -28,6 +29,7 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
 
         private SkinnableDrawable cursorSprite;
         private Container cursorScaleContainer = null!;
+        private CursorMotionBlurContainer motionBlurContainer = null!;
 
         private SkinnableCursor skinnableCursor => (SkinnableCursor)cursorSprite.Drawable;
 
@@ -88,17 +90,27 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
             cursorScale.Value = CalculateCursorScale();
         }
 
-        protected virtual Drawable CreateCursorContent() => cursorScaleContainer = new Container
+        protected virtual Drawable CreateCursorContent() => motionBlurContainer = new CursorMotionBlurContainer
         {
             RelativeSizeAxes = Axes.Both,
             Origin = Anchor.Centre,
             Anchor = Anchor.Centre,
-            Child = cursorSprite = new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.Cursor), _ => new DefaultCursor(), confineMode: ConfineMode.NoScaling)
+            Child = cursorScaleContainer = new Container
             {
+                RelativeSizeAxes = Axes.Both,
                 Origin = Anchor.Centre,
                 Anchor = Anchor.Centre,
+                Child = cursorSprite = new SkinnableDrawable(new OsuSkinComponentLookup(OsuSkinComponents.Cursor), _ => new DefaultCursor(), confineMode: ConfineMode.NoScaling)
+                {
+                    Origin = Anchor.Centre,
+                    Anchor = Anchor.Centre,
+                },
             },
         };
+
+        public void RecordMotionBlurSample() => motionBlurContainer?.RecordSample(ToScreenSpace(OriginPosition));
+
+        public void ResetMotionBlur() => motionBlurContainer?.ResetMotionHistory();
 
         protected virtual float CalculateCursorScale()
         {

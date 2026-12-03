@@ -318,6 +318,10 @@ namespace osu.Game.Configuration
 
             // Torii: input/audio/update thread rate. Drives GameHost.ToriiInputAudioHz live.
             SetDefault(OsuSetting.ToriiInputAudioHz, ToriiInputAudioHzMode.Hz2000);
+            // Torii: real-time replay-renderer style cursor motion blur (zero added input latency).
+            SetDefault(OsuSetting.ToriiCursorMotionBlur, false);
+            SetDefault(OsuSetting.ToriiCursorMotionBlurStrength, 1.25f, 0.25f, 4.0f, 0.05f);
+            SetDefault(OsuSetting.ToriiCursorMotionBlurInMenus, true);
             // torii: marca de una sola vez. el primer arranque siembra el default de hz segun la
             // maquina (ver OsuGameBase) sin pisar nunca una eleccion posterior del usuario.
             SetDefault(OsuSetting.ToriiInputAudioHzAutoTuned, false);
@@ -783,6 +787,9 @@ namespace osu.Game.Configuration
         ToriiPotatoMode,
         ToriiLightweightInterface,
         ToriiInputAudioHz,
+        ToriiCursorMotionBlur,
+        ToriiCursorMotionBlurStrength,
+        ToriiCursorMotionBlurInMenus,
         ToriiInputAudioHzAutoTuned,
         ToriiInputAudioHzRetunedWeakQuad,
         ToriiNovaRendererMigrated,

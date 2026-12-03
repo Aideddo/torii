@@ -389,7 +389,9 @@ namespace osu.Game.Graphics.Cursor
                 }
             }
 
-            return base.OnMouseMove(e);
+            bool result = base.OnMouseMove(e);
+            activeCursor.RecordSample(activeCursor.ToScreenSpace(activeCursor.OriginPosition));
+            return result;
         }
 
         protected override bool OnMouseDown(MouseDownEvent e)
@@ -462,6 +464,7 @@ namespace osu.Game.Graphics.Cursor
 
         protected override void PopIn()
         {
+            activeCursor.ResetMotionHistory();
             activeCursor.FadeTo(1, 250, Easing.OutQuint);
             activeCursor.ScaleTo(1, 400, Easing.OutQuint);
 
@@ -506,7 +509,7 @@ namespace osu.Game.Graphics.Cursor
             channel.Play();
         }
 
-        public partial class Cursor : Container
+        public partial class Cursor : CursorMotionBlurContainer
         {
             private Container cursorContainer = null!;
             private SkinnableGameplayCursor? gameplayCursor;
@@ -548,6 +551,7 @@ namespace osu.Game.Graphics.Cursor
 
             public Cursor()
             {
+                IsMenuCursor = true;
                 // Auto-size by default; the gameplay branch overrides
                 // to a fixed Size + centred Origin in buildCursor().
                 AutoSizeAxes = Axes.Both;
