@@ -84,7 +84,11 @@ namespace osu.Game.Screens.Ranking
         private FillFlowContainer mods = null!;
         private ClickableUsername username = null!;
         private Drawable featuredArtist = null!;
-        private GetBeatmapSetRequest? metadataRequest;
+        private Drawable difficultyRulesetIcon = null!;
+        private StarRatingDisplay starRatingDisplay = null!;
+        private TruncatingSpriteText difficultyNameText = null!;
+        private readonly System.Threading.CancellationTokenSource difficultyCancellationSource = new System.Threading.CancellationTokenSource();
+        private bool difficultyDisposed;
 
         private Box dimmer = null!;
         private Container leftColumn = null!;
@@ -211,10 +215,19 @@ namespace osu.Game.Screens.Ranking
             var ruleset = score.Ruleset.CreateInstance();
 
             StarDifficulty starDifficulty = new StarDifficulty(beatmap.StarRating, 0);
+            System.Threading.Tasks.Task<StarDifficulty?>? pendingDifficultyTask = null;
 
-            // Online-only beatmaps cannot be recalculated. For local beatmaps, use this score's ruleset and mods.
+            // Online-only beatmaps cannot be recalculated. For local beatmaps, use cached modded difficulty
+            // immediately if already ready, or resolve asynchronously so ResultsScreen.load() never blocks.
             if (realmAccess.Run(r => r.Find<BeatmapInfo>(beatmap.ID)) != null)
-                starDifficulty = beatmapDifficultyCache.GetDifficultyAsync(beatmap, score.Ruleset, score.Mods).GetResultSafely() ?? starDifficulty;
+            {
+                var diffTask = beatmapDifficultyCache.GetDifficultyAsync(beatmap, score.Ruleset, score.Mods, difficultyCancellationSource.Token);
+
+                if (diffTask.IsCompletedSuccessfully)
+                    starDifficulty = diffTask.GetResultSafely() ?? starDifficulty;
+                else
+                    pendingDifficultyTask = diffTask;
+            }
 
             // Theme colours: everything comes from the provider / star rating, nothing is hard-coded except semantic colours.
             var difficultyColour = colours.ForStarDifficulty(starDifficulty.Stars);
@@ -594,14 +607,14 @@ namespace osu.Game.Screens.Ranking
                     Size = new Vector2(78, 34),
                     Children = new Drawable[]
                     {
-                        ruleset.CreateIcon().With(d =>
+                        difficultyRulesetIcon = ruleset.CreateIcon().With(d =>
                         {
                             d.Name = "Difficulty ruleset icon";
                             d.Anchor = d.Origin = Anchor.CentreLeft;
                             d.Size = new Vector2(20);
                             d.Colour = difficultyColour;
                         }),
-                        new StarRatingDisplay(starDifficulty, StarRatingDisplaySize.Small)
+                        starRatingDisplay = new StarRatingDisplay(starDifficulty, StarRatingDisplaySize.Small)
                         {
                             Name = "Difficulty rating",
                             Anchor = Anchor.CentreLeft,
@@ -610,7 +623,7 @@ namespace osu.Game.Screens.Ranking
                         },
                     },
                 },
-                new TruncatingSpriteText
+                difficultyNameText = new TruncatingSpriteText
                 {
                     Position = new Vector2(144, 131),
                     MaxWidth = 407,
@@ -752,6 +765,23 @@ namespace osu.Game.Screens.Ranking
 
             rightColumn.Alpha = 0;
             rightColumn.X = right_slide_offset;
+
+            if (pendingDifficultyTask != null)
+            {
+                pendingDifficultyTask.ContinueWith(t =>
+                {
+                    if (!t.IsCompletedSuccessfully || t.GetResultSafely() is not StarDifficulty resolved)
+                        return;
+
+                    Schedule(() =>
+                    {
+                        starRatingDisplay.Current.Value = resolved;
+                        var resolvedColour = colours.ForStarDifficulty(resolved.Stars);
+                        difficultyRulesetIcon.Colour = resolvedColour;
+                        difficultyNameText.Colour = resolvedColour;
+                    });
+                }, difficultyCancellationSource.Token);
+            }
         }
 
         private static LocalisableString? v2HeaderFor(HitResult result) => result switch
@@ -853,14 +883,6 @@ namespace osu.Game.Screens.Ranking
         {
             base.LoadComplete();
 
-            // TrackId is not stored in the local Realm model. Only reveal the badge after an online lookup confirms it.
-            if (score.BeatmapInfo?.BeatmapSet is { OnlineID: > 0 } beatmapSet)
-            {
-                metadataRequest = new GetBeatmapSetRequest(beatmapSet.OnlineID);
-                metadataRequest.Success += _ => Schedule(() => featuredArtist.FadeOut());
-                api.Queue(metadataRequest);
-            }
-
             if (scoreCounter.DrawableCount is OsuSpriteText counterText)
             {
                 counterText.Font = OsuFont.Numeric.With(size: 118, weight: FontWeight.Light);
@@ -919,7 +941,13 @@ namespace osu.Game.Screens.Ranking
 
         protected override void Dispose(bool isDisposing)
         {
-            metadataRequest?.Cancel();
+            if (!difficultyDisposed)
+            {
+                difficultyDisposed = true;
+                difficultyCancellationSource.Cancel();
+                difficultyCancellationSource.Dispose();
+            }
+
             base.Dispose(isDisposing);
         }
 

@@ -175,7 +175,9 @@ namespace osu.Game.Beatmaps.Drawables.Cards
         /// </summary>
         private bool admitted;
 
+        private const int admissions_per_frame = 3;
         private static double lastAdmissionTime = double.MinValue;
+        private static int admissionsThisFrame;
         private double nextCheckTime;
 
         /// <summary>
@@ -194,11 +196,16 @@ namespace osu.Game.Beatmaps.Drawables.Cards
             // Only updated while in view.
             if (!admitted)
             {
-                // The same time means the same frame.
-                if (lastAdmissionTime == Time.Current)
+                if (lastAdmissionTime != Time.Current)
+                {
+                    lastAdmissionTime = Time.Current;
+                    admissionsThisFrame = 0;
+                }
+
+                if (admissionsThisFrame >= admissions_per_frame)
                     return;
 
-                lastAdmissionTime = Time.Current;
+                admissionsThisFrame++;
                 admitted = true;
                 bodyBuffer.Alpha = 1;
                 Wake();

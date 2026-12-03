@@ -19,6 +19,7 @@ using osu.Game.Database;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
+using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Multiplayer;
@@ -76,6 +77,13 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
         [Resolved(CanBeNull = true)]
         private IOverlayManager? overlayManager { get; set; }
 
+        [Resolved(CanBeNull = true)]
+        private RankedPlayBeatmapAvailabilityTracker? beatmapAvailabilityTracker { get; set; }
+
+        private APIBeatmap? onlineBeatmap;
+        private IBindable<BeatmapAvailability>? beatmapAvailability;
+        private bool readySent;
+
         private Container<RankedPlayCard> cardColumn = null!;
         private Drawable separator = null!;
         private Drawable detailsColumn = null!;
@@ -88,8 +96,19 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
         [BackgroundDependencyLoader]
         private void load()
         {
-            APIBeatmap beatmap = beatmapLookupCache.GetBeatmapAsync(Client.Room!.CurrentPlaylistItem.BeatmapID).GetResultSafely()!;
-            lastLookupResult.Value = SongSelect.BeatmapSetLookupResult.Completed(beatmap.BeatmapSet);
+            MultiplayerPlaylistItem currentItem = Client.Room!.CurrentPlaylistItem;
+            APIBeatmap? fetched = beatmapLookupCache.GetBeatmapAsync(currentItem.BeatmapID).GetResultSafely();
+            onlineBeatmap = fetched;
+
+            APIBeatmap beatmap = fetched ?? new APIBeatmap
+            {
+                OnlineID = currentItem.BeatmapID,
+                Checksum = currentItem.BeatmapChecksum,
+                BeatmapSet = new APIBeatmapSet(),
+            };
+
+            if (fetched?.BeatmapSet != null)
+                lastLookupResult.Value = SongSelect.BeatmapSetLookupResult.Completed(fetched.BeatmapSet);
 
             var matchState = Client.Room?.MatchState as RankedPlayRoomState;
             Debug.Assert(matchState != null);
@@ -203,9 +222,6 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
             MultiplayerPlaylistItem item = Client.Room!.CurrentPlaylistItem;
 
             RulesetInfo ruleset = rulesets.GetRuleset(item.RulesetID)!;
-            BeatmapInfo? localBeatmap = beatmapManager.QueryOnlineBeatmapId(item.BeatmapID);
-
-            globalBeatmap.Value = beatmapManager.GetWorkingBeatmap(localBeatmap);
             globalRuleset.Value = ruleset;
             updateGlobalMods();
 
@@ -215,11 +231,65 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
             Client.UserModsChanged += onUserModsChanged;
             syncHiddenState();
 
+            if (!tryPrepareLocalBeatmap(item))
+            {
+                globalBeatmap.Value = beatmapManager.GetWorkingBeatmap(null);
+
+                // If the beatmap is still downloading/importing, bind availability and mark Ready
+                // as soon as the usable local copy lands instead of launching DefaultBeatmap.
+                if (beatmapAvailabilityTracker != null)
+                {
+                    beatmapAvailability = beatmapAvailabilityTracker.Availability.GetBoundCopy();
+                    beatmapAvailability.BindValueChanged(e =>
+                    {
+                        if (e.NewValue.State == DownloadState.LocallyAvailable && Client.Room != null)
+                            tryPrepareLocalBeatmap(Client.Room.CurrentPlaylistItem);
+                    });
+                }
+            }
+        }
+
+        private bool tryPrepareLocalBeatmap(MultiplayerPlaylistItem item)
+        {
+            BeatmapInfo? localBeatmap = resolveLocalBeatmap(item);
+            if (localBeatmap == null)
+                return false;
+
+            globalBeatmap.Value = beatmapManager.GetWorkingBeatmap(localBeatmap);
+
             // Play the new track from its preview point.
             globalBeatmap.Value.PrepareTrackForPreview(false);
             musicController.Play(true);
 
-            Client.ChangeState(MultiplayerUserState.Ready).FireAndForget();
+            if (!readySent)
+            {
+                readySent = true;
+                Client.ChangeState(MultiplayerUserState.Ready).FireAndForget();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Resolves the playable local copy using the same tolerant MD5 match as
+        /// <see cref="RankedPlayBeatmapAvailabilityTracker.QueryUsableCopies"/>, so maps with stale
+        /// <c>OnlineMD5Hash</c> that the tracker marked LocallyAvailable still resolve instead of
+        /// falling back to <see cref="BeatmapManager.DefaultBeatmap"/>.
+        /// </summary>
+        private BeatmapInfo? resolveLocalBeatmap(MultiplayerPlaylistItem item)
+        {
+            BeatmapInfo? exact = beatmapManager.QueryOnlineBeatmapId(item.BeatmapID);
+            if (exact != null)
+                return exact;
+
+            string expectedHash = !string.IsNullOrEmpty(onlineBeatmap?.MD5Hash)
+                ? onlineBeatmap.MD5Hash
+                : item.BeatmapChecksum;
+
+            if (string.IsNullOrEmpty(expectedHash))
+                return beatmapManager.QueryBeatmap(b => b.OnlineID == item.BeatmapID);
+
+            return beatmapManager.QueryBeatmap(b => b.OnlineID == item.BeatmapID && b.MD5Hash == expectedHash);
         }
 
         // torii FREEMODS: global Mods = free-mods elegidos por el jugador + required mods de la carta.

@@ -9,10 +9,8 @@ using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Extensions.IEnumerableExtensions;
 using osu.Framework.Graphics;
-using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Effects;
-using osu.Framework.Graphics.Shapes;
 using osu.Framework.Utils;
 using osu.Game.Overlays.Notifications;
 using osuTK;
@@ -24,7 +22,7 @@ namespace osu.Game.Overlays
     /// </summary>
     public partial class NotificationOverlayToastTray : CompositeDrawable
     {
-        public override bool IsPresent => toastContentBackground.Height > 0 || toastFlow.Count > 0;
+        public override bool IsPresent => toastContentBackground.Height > 0 || toastFlow.Count > 0 || InternalChildren.Count > 2;
 
         public override bool ReceivePositionalInputAt(Vector2 screenSpacePos) => toastFlow.ReceivePositionalInputAt(screenSpacePos);
 
@@ -36,7 +34,7 @@ namespace osu.Game.Overlays
         public bool IsDisplayingToasts => toastFlow.Count > 0;
 
         private FillFlowContainer<Notification> toastFlow = null!;
-        private BufferedContainer toastContentBackground = null!;
+        private Container toastContentBackground = null!;
 
         [Resolved]
         private OverlayColourProvider colourProvider { get; set; } = null!;
@@ -56,29 +54,29 @@ namespace osu.Game.Overlays
 
             InternalChildren = new Drawable[]
             {
-                toastContentBackground = (new Box
+                // Torii: avoid BlurEffect on a height-animated BufferedContainer. Changing Height every frame
+                // via DampContinuously invalidates the cached framebuffer and forces a Sigma=20 Gaussian blur
+                // reallocation on every frame (stuttering when entering a map as toasts flush).
+                // A childless masked Container with a non-hollow Shadow EdgeEffect renders a single continuous
+                // feathered quad (no inner Box, avoiding a hard inner seam / halo) with zero offscreen FBOs.
+                toastContentBackground = new Container
                 {
                     Anchor = Anchor.TopRight,
                     Origin = Anchor.TopRight,
-                    Colour = ColourInfo.GradientVertical(
-                        colourProvider.Background6.Opacity(0.7f),
-                        colourProvider.Background6.Opacity(0.5f)),
-                    RelativeSizeAxes = Axes.Both,
+                    RelativeSizeAxes = Axes.X,
+                    Scale = new Vector2(1.5f, 1),
+                    Position = new Vector2(70, -50),
                     Height = 0,
-                }.WithEffect(new BlurEffect
-                {
-                    PadExtent = true,
-                    Sigma = new Vector2(20),
-                    // Torii: blurring every frame while a toast is shown is expensive (especially on mobile GPUs); the background only
-                    // changes while it resizes or fades.
-                    CacheDrawnEffect = true,
-                }).With(postEffectDrawable =>
-                {
-                    postEffectDrawable.Scale = new Vector2(1.5f, 1);
-                    postEffectDrawable.Position += new Vector2(70, -50);
-                    postEffectDrawable.AutoSizeAxes = Axes.None;
-                    postEffectDrawable.RelativeSizeAxes = Axes.X;
-                })),
+                    Alpha = 0,
+                    Masking = true,
+                    EdgeEffect = new EdgeEffectParameters
+                    {
+                        Type = EdgeEffectType.Shadow,
+                        Colour = colourProvider.Background6.Opacity(0.6f),
+                        Radius = 60,
+                        Hollow = false,
+                    },
+                },
                 toastFlow = new FillFlowContainer<Notification>
                 {
                     LayoutDuration = 150,
@@ -192,8 +190,18 @@ namespace osu.Game.Overlays
                 alpha = Math.Clamp(toastFlow.DrawHeight / 41, 0, 1) * maxNotificationAlpha;
             }
 
-            toastContentBackground.Height = (float)Interpolation.DampContinuously(toastContentBackground.Height, height, 10, Clock.ElapsedFrameTime);
-            toastContentBackground.Alpha = (float)Interpolation.DampContinuously(toastContentBackground.Alpha, alpha, 10, Clock.ElapsedFrameTime);
+            float newHeight = (float)Interpolation.DampContinuously(toastContentBackground.Height, height, 10, Clock.ElapsedFrameTime);
+            float newAlpha = (float)Interpolation.DampContinuously(toastContentBackground.Alpha, alpha, 10, Clock.ElapsedFrameTime);
+
+            // Snap asymptotic tails to 0 so IsPresent cleanly becomes false once toasts dismiss.
+            if (height == 0 && newHeight < 0.5f)
+                newHeight = 0;
+
+            if (alpha == 0 && newAlpha < 0.005f)
+                newAlpha = 0;
+
+            toastContentBackground.Height = newHeight;
+            toastContentBackground.Alpha = newAlpha;
         }
     }
 }

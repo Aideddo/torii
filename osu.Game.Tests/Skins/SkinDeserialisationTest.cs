@@ -3,12 +3,17 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Audio.Sample;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.IO.Stores;
+using osu.Framework.Logging;
 using osu.Game.Audio;
 using osu.Game.IO;
 using osu.Game.IO.Archives;
@@ -183,6 +188,68 @@ namespace osu.Game.Tests.Skins
                 Assert.That(skin.LayoutInfos[GlobalSkinnableContainers.MainHUDComponents].AllDrawables.Select(i => i.Type), Contains.Item(typeof(TrianglesUnstableRateCounter)));
                 Assert.That(skin.LayoutInfos[GlobalSkinnableContainers.MainHUDComponents].AllDrawables.Select(i => i.Type), Contains.Item(typeof(ColourHitErrorMeter)));
                 Assert.That(skin.LayoutInfos[GlobalSkinnableContainers.MainHUDComponents].AllDrawables.Select(i => i.Type), Contains.Item(typeof(LegacySongProgress)));
+            }
+        }
+
+        [Test]
+        public void TestDeserialiseUnknownAndMalformedLayoutsSilentlySkipped()
+        {
+            const string mixed_layout_json = @"{
+                ""Version"": 1,
+                ""DrawableInfo"": {
+                    ""global"": [
+                        { ""Type"": ""osu.Game.Skinning.Components.PlayerName, osu.Game"" },
+                        { ""Type"": ""osu.Game.Skinning.NonExistentFutureComponent, osu.Game"" }
+                    ]
+                }
+            }";
+
+            var errors = new List<LogEntry>();
+            void onEntry(LogEntry entry)
+            {
+                if (entry.Level == LogLevel.Error)
+                    errors.Add(entry);
+            }
+
+            Logger.NewEntry += onEntry;
+            try
+            {
+                var store = new InMemoryResourceStore(new Dictionary<string, byte[]>
+                {
+                    ["MainHUDComponents.json"] = Encoding.UTF8.GetBytes(mixed_layout_json),
+                    ["SongSelect.json"] = Encoding.UTF8.GetBytes("{ not valid json"),
+                });
+
+                var skin = new TestSkin(new SkinInfo(), null, store);
+
+                Assert.That(errors, Is.Empty, "Switching to a skin with unknown/incompatible components must not log Error toasts.");
+                Assert.That(skin.LayoutInfos.ContainsKey(GlobalSkinnableContainers.MainHUDComponents), Is.True);
+                Assert.That(skin.LayoutInfos[GlobalSkinnableContainers.MainHUDComponents].AllDrawables.Select(d => d.Type),
+                    Is.EqualTo(new[] { typeof(PlayerName) }));
+                Assert.That(skin.LayoutInfos.ContainsKey(GlobalSkinnableContainers.SongSelect), Is.False);
+            }
+            finally
+            {
+                Logger.NewEntry -= onEntry;
+            }
+        }
+
+        private class InMemoryResourceStore : IResourceStore<byte[]>
+        {
+            private readonly Dictionary<string, byte[]> files;
+
+            public InMemoryResourceStore(Dictionary<string, byte[]> files) => this.files = files;
+
+            public byte[] Get(string name) => files.TryGetValue(name, out var data) ? data : null!;
+
+            public Task<byte[]> GetAsync(string name, CancellationToken cancellationToken = default) => Task.FromResult(Get(name));
+
+            public Stream GetStream(string name) => files.TryGetValue(name, out var data) ? new MemoryStream(data) : null!;
+
+            public IEnumerable<string> GetAvailableResources() => files.Keys;
+
+            public void Dispose()
+            {
             }
         }
 

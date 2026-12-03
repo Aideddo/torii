@@ -29,6 +29,27 @@ namespace osu.Game.Tests.IO
             Assert.That(errors, Is.Empty);
         }
 
+        [Test]
+        public async Task TestConcurrentBurstRequestsSucceedQuickly()
+        {
+            string name = $"Torii.Overlay.Test.{Guid.NewGuid():N}";
+            var errors = new ConcurrentQueue<Exception>();
+            using var server = new ToriiOverlayPipeServer(name,
+                (command, hash, _) => Task.FromResult($"{command}:{hash}"), errors.Enqueue);
+
+            var tasks = new Task<string?>[8];
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                int idx = i;
+                tasks[i] = request(name, $"{{\"schema\":1,\"command\":\"snapshot\",\"hash\":\"h{idx}\"}}");
+            }
+
+            string?[] results = await Task.WhenAll(tasks);
+            for (int i = 0; i < results.Length; i++)
+                Assert.That(results[i], Is.EqualTo($"snapshot:h{i}"));
+            Assert.That(errors, Is.Empty);
+        }
+
         [TestCase("{\"schema\":2,\"command\":\"snapshot\"}")]
         [TestCase("{\"schema\":1,\"command\":\"set-mods\"}")]
         [TestCase("{\"schema\":1,\"command\":\"read-file\",\"path\":\"secrets\"}")]

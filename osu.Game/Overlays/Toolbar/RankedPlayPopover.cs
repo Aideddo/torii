@@ -58,6 +58,9 @@ namespace osu.Game.Overlays.Toolbar
         /// <summary>El pool del que se listan cola y partidas.</summary>
         public int PoolId { get; set; } = 2;
 
+        /// <summary>Ruleset del pool configurado (pool 2 = standard / 0).</summary>
+        public int PoolRulesetId { get; set; } = 0;
+
         /// <summary>
         /// Ids de la gente en cola. Lo pasa la pildora al abrir: ya los tiene, no
         /// tiene sentido que el panel los pida de nuevo.
@@ -217,7 +220,8 @@ namespace osu.Game.Overlays.Toolbar
         {
             // Se re-chequea al apretar y no solo al abrir: entre una cosa y la otra te
             // puede haber entrado un match.
-            if (multiplayerClient?.Room != null || queue?.CurrentState.Value == ScreenQueue.MatchmakingScreenState.Queueing)
+            var state = queue?.CurrentState.Value;
+            if (multiplayerClient?.Room != null || (state != null && state != ScreenQueue.MatchmakingScreenState.Idle))
             {
                 updateQueueButtonState();
                 return;
@@ -244,7 +248,7 @@ namespace osu.Game.Overlays.Toolbar
             // trabado esperando a alguien que se fue a hacer otra cosa.
             if (comfortGate != null)
             {
-                comfortGate.EnsurePicked(ruleset?.Value.OnlineID ?? 0, () =>
+                comfortGate.EnsurePicked(PoolRulesetId, () =>
                 {
                     queueButton.SetBusy(true);
                     joinQueueAsync();
@@ -496,7 +500,7 @@ namespace osu.Game.Overlays.Toolbar
                 return tcs.Task;
             }
 
-            var req = new GetComfortPicksBulkRequest(userIds, ruleset?.Value.OnlineID ?? 0);
+            var req = new GetComfortPicksBulkRequest(userIds, PoolRulesetId);
 
             // Si falla se sigue sin estrellas: el panel vale igual con los nombres solos,
             // y no vale la pena mostrar un error por un adorno.

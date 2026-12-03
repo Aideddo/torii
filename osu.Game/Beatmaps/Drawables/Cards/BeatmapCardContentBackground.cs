@@ -8,6 +8,7 @@ using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Game.Overlays;
+using osu.Game.Performance;
 
 namespace osu.Game.Beatmaps.Drawables.Cards
 {
@@ -23,13 +24,17 @@ namespace osu.Game.Beatmaps.Drawables.Cards
 
         public BeatmapCardContentBackground(IBeatmapSetOnlineInfo onlineInfo, bool keepLoaded = false)
         {
+            // Torii: match BeatmapCardThumbnail retention so card backgrounds don't flash and re-download on scroll-back.
+            double timeBeforeLoad = keepLoaded ? 0 : (LightweightInterface.Active ? 250 : 120);
+            double timeBeforeUnload = keepLoaded ? double.MaxValue : (LightweightInterface.Active ? 10_000 : 60_000);
+
             InternalChildren = new Drawable[]
             {
                 background = new Box
                 {
                     RelativeSizeAxes = Axes.Both,
                 },
-                cover = new DelayedLoadUnloadWrapper(() => createCover(onlineInfo), keepLoaded ? 0 : 500, keepLoaded ? double.MaxValue : 1000)
+                cover = new DelayedLoadUnloadWrapper(() => createCover(onlineInfo), timeBeforeLoad, timeBeforeUnload)
                 {
                     RelativeSizeAxes = Axes.Both,
                     Colour = Colour4.Transparent

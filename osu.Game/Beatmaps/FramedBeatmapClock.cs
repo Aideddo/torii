@@ -53,7 +53,7 @@ namespace osu.Game.Beatmaps
         [Resolved]
         private AudioManager audioManager { get; set; } = null!;
 
-        private Bindable<bool> experimentalAudio = null!;
+        private IBindable<bool> experimentalAudio = null!;
 
         /// <summary>
         /// Store seek target for any <see cref="Seek"/> performed before <see cref="LoadState.Loaded"/>.
@@ -108,8 +108,9 @@ namespace osu.Game.Beatmaps
                 userAudioOffset = config.GetBindable<double>(OsuSetting.AudioOffset);
                 userAudioOffset.BindValueChanged(offset => userGlobalOffsetClock.Offset = offset.NewValue, true);
 
-                experimentalAudio = audioManager.UseExperimentalWasapi.GetBoundCopy();
-                experimentalAudio.BindValueChanged(_ => updatePlatformOffset(), true);
+                experimentalAudio = audioManager.EffectiveUseExperimentalWasapi.GetBoundCopy();
+                experimentalAudio.BindValueChanged(_ => Scheduler.AddOnce(updatePlatformOffset));
+                updatePlatformOffset();
 
                 // TODO: this doesn't update when using ChangeSource() to change beatmap.
                 beatmapOffsetSubscription = realm.SubscribeToPropertyChanged(
@@ -151,7 +152,7 @@ namespace osu.Game.Beatmaps
                 case RuntimeInfo.Platform.Windows:
                     platformOffsetClock.Offset = WINDOWS_BASE_AUDIO_OFFSET;
 
-                    if (audioManager.UseExperimentalWasapi.Value)
+                    if (audioManager.EffectiveUseExperimentalWasapi.Value)
                         platformOffsetClock.Offset += WINDOWS_EXPERIMENTAL_AUDIO_OFFSET;
                     return;
 

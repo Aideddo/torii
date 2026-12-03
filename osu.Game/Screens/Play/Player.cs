@@ -1170,6 +1170,13 @@ namespace osu.Game.Screens.Play
             // is no chance that a user could return to the (already completed) Player instance from a child screen.
             ValidForResume = false;
 
+            // Torii: start score preparation (network submission + replay encode + Realm import) immediately on
+            // completion for live plays so it overlaps with any storyboard outro and RESULTS_DISPLAY_DELAY instead
+            // of waiting 1000 ms idle before even starting the submission request.
+            // Replays (ReplayScore != null) keep lazy preparation so rewinding before results is unaffected.
+            if (Configuration.ShowResults && DrawableRuleset.ReplayScore == null && prepareScoreForDisplayTask == null)
+                prepareAndImportScoreAsync();
+
             bool storyboardStillRunning = DimmableStoryboard.ContentDisplayed && !DimmableStoryboard.HasStoryboardEnded.Value;
 
             // If the current beatmap has a storyboard, this method will be called again on storyboard completion.
@@ -1218,7 +1225,9 @@ namespace osu.Game.Screens.Play
                 {
                     // Try importing score since the task hasn't been invoked yet.
                     prepareAndImportScoreAsync();
-                    return;
+
+                    if (prepareScoreForDisplayTask == null)
+                        return;
                 }
 
                 if (!prepareScoreForDisplayTask.IsCompleted)
@@ -1245,7 +1254,7 @@ namespace osu.Game.Screens.Play
 
                 OnShowingResults?.Invoke();
                 this.Push(CreateResults(prepareScoreForDisplayTask.GetResultSafely()));
-            }, Time.Current + delay, 50);
+            }, Time.Current + delay, 16);
 
             Scheduler.Add(resultsDisplayDelegate);
         }

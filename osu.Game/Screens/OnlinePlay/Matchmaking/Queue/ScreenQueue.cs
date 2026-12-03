@@ -118,9 +118,10 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         private bool userProvisional;
         private GetMatchmakingRankRequest? rankRequest;
 
-        // torii: gate del star-rating pick. false hasta que el jugador eligio (o ya tenia) su
-        // dificultad comoda de la season; mientras, el estado Idle muestra el picker en vez del boton.
-        private bool comfortPickReady;
+        // torii: gate del star-rating pick por ruleset del pool activo. null hasta que el jugador
+        // eligio (o ya tenia) su dificultad comoda para ese ruleset; mientras, Idle muestra el picker.
+        private int? comfortPickReadyRulesetId;
+        private int poolFetchRetryCount;
 
         private GridContainer mainGrid = null!;
 
@@ -436,6 +437,11 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             {
                 refreshLobbyData();
                 fetchMatchmakingRank();
+
+                // If the newly selected pool uses a different ruleset than the comfort pick we verified,
+                // re-enter Idle so ComfortPickPanel checks/prompts for the target pool's ruleset.
+                if (e.NewValue != null && comfortPickReadyRulesetId != e.NewValue.RulesetId && currentState.Value == MatchmakingScreenState.Idle)
+                    Schedule(() => SetState(MatchmakingScreenState.Idle));
             });
 
             isConnected = client.IsConnected.GetBoundCopy();
@@ -462,17 +468,26 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             {
                 pools = await client.GetMatchmakingPoolsOfType(poolType).ConfigureAwait(false);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // torii: al entrar a la pantalla la conexion del hub puede no estar activa todavia
-                // (esta (re)conectando), y GetMatchmakingPoolsOfType tira "connection is not active".
-                // el bind de IsConnected vuelve a disparar esto cuando el hub conecta de verdad, asi
-                // que tragamos el error transitorio en vez de spamear notificaciones de error.
+                Logger.Log($@"[RankedPlay] GetMatchmakingPoolsOfType failed: {ex.Message}", LoggingTarget.Network, LogLevel.Debug);
+
+                // Retry up to 3 times if the hub is still connected so a transient RPC glitch
+                // doesn't leave the pool selector stuck on a spinner forever.
+                Schedule(() =>
+                {
+                    if (isConnected.Value && availablePools.Value == null && poolFetchRetryCount < 3)
+                    {
+                        poolFetchRetryCount++;
+                        Scheduler.AddDelayed(() => populateAvailablePools().FireAndForget(), 2000);
+                    }
+                });
                 return;
             }
 
             Schedule(() =>
             {
+                poolFetchRetryCount = 0;
                 availablePools.Value = pools;
 
                 // Default to the currently queueing pool, or fallback to the user's ruleset for the initial pool selection.
@@ -627,7 +642,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             base.OnSuspending(e);
 
             stopWaitingLoopPlayback();
-            client.MatchmakingLeaveLobby().FireAndForget();
+            queue.ReleaseLobbySubscription(selectedPool.Value?.Id);
         }
 
         public override bool OnExiting(ScreenExitEvent e)
@@ -640,7 +655,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             switch (currentState.Value)
             {
                 default:
-                    client.MatchmakingLeaveLobby().FireAndForget();
+                    queue.ReleaseLobbySubscription(selectedPool.Value?.Id);
                     queue.SearchInBackground();
                     return false;
 
@@ -669,19 +684,20 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             switch (newState)
             {
                 case MatchmakingScreenState.Idle:
-                    // torii: gate del star-rating pick. Hasta que no eligas tu dificultad comoda de la
-                    // season, mostramos el picker en vez del boton de queue. OnReady se dispara al elegir
-                    // (o si ya elegiste) y re-entra a Idle para mostrar el flujo normal.
-                    if (!comfortPickReady)
+                    // torii: gate del star-rating pick usando el ruleset del pool destino (no el
+                    // ruleset global del toolbar, para no pedir otro modo cuando el pool activo es standard).
+                    int targetRulesetId = selectedPool.Value?.RulesetId ?? 0;
+
+                    if (comfortPickReadyRulesetId != targetRulesetId)
                     {
-                        mainContent.Child = new ComfortPickPanel(ruleset.Value.OnlineID)
+                        mainContent.Child = new ComfortPickPanel(targetRulesetId)
                         {
                             Anchor = Anchor.Centre,
                             Origin = Anchor.Centre,
                             Width = 0.9f,
                             OnReady = () =>
                             {
-                                comfortPickReady = true;
+                                comfortPickReadyRulesetId = targetRulesetId;
                                 // deferir a un frame limpio: SetState hace mainContent.Clear(), que
                                 // dispone este ComfortPickPanel. Si lo disponemos mientras corre su
                                 // propio callback (el OnReady sale de ahi), revienta con
@@ -856,39 +872,48 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
                     using (BeginDelayedSequence(2000))
                     {
-                        pushScreenDelegate = Schedule(() =>
-                        {
-                            // torii: durante los 2s de "Good luck!" la room se puede caer (el rival se
-                            // va, el match aborta, se corta la conexion). si client.Room quedo null y
-                            // empujamos igual, el ctor de la screen NREa en room.Settings y la excepcion
-                            // no manejada hard-lockea el juego (ni alt-F4 cierra). guardamos y volvemos
-                            // a la cola en vez de romper.
-                            var room = client.Room;
-
-                            if (room == null)
-                            {
-                                Logger.Log("Room became null, returning to idle");
-                                SetState(MatchmakingScreenState.Idle);
-                                return;
-                            }
-
-                            switch (poolType)
-                            {
-                                case MatchmakingPoolType.QuickPlay:
-                                    this.Push(new ScreenMatchmaking(room));
-                                    break;
-
-                                case MatchmakingPoolType.RankedPlay:
-                                    this.Push(new RankedPlayScreen(room));
-                                    break;
-                            }
-                        });
+                        pushScreenDelegate = Schedule(tryPushMatchScreen);
                     }
 
                     break;
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(newState), newState, null);
+            }
+        }
+
+        private void tryPushMatchScreen()
+        {
+            if (currentState.Value != MatchmakingScreenState.InRoom)
+                return;
+
+            var room = client.Room;
+
+            if (room == null)
+            {
+                // If JoinRoom is still in flight (e.g. >2s latency on JoinRoomWithPassword + GetUsersRequest),
+                // wait for it to finish instead of bouncing the player back to Idle prematurely.
+                Task? joinTask = queue.PendingJoinTask;
+                if (joinTask is { IsCompleted: false })
+                {
+                    joinTask.ContinueWith(_ => Schedule(tryPushMatchScreen), TaskScheduler.Default);
+                    return;
+                }
+
+                Logger.Log("Room became null, returning to idle");
+                SetState(MatchmakingScreenState.Idle);
+                return;
+            }
+
+            switch (poolType)
+            {
+                case MatchmakingPoolType.QuickPlay:
+                    this.Push(new ScreenMatchmaking(room));
+                    break;
+
+                case MatchmakingPoolType.RankedPlay:
+                    this.Push(new RankedPlayScreen(room));
+                    break;
             }
         }
 

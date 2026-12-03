@@ -151,7 +151,9 @@ namespace osu.Game.Skinning
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error(ex, "Failed to load skin configuration.");
+                    // Torii: incompatible or malformed skin layout JSONs should be skipped silently without
+                    // popping a red "Failed to load skin configuration." toast every time the user switches skins.
+                    Logger.Log($"Skipping incompatible skin layout ({filename}): {ex.Message}", LoggingTarget.Runtime, LogLevel.Important);
                 }
             }
         }
@@ -252,6 +254,46 @@ namespace osu.Game.Skinning
 
         #region Deserialisation & Migration
 
+        private static readonly JsonSerializerSettings tolerant_layout_json_settings = new JsonSerializerSettings
+        {
+            Converters = { new TolerantTypeConverter() },
+        };
+
+        /// <summary>
+        /// Torii: resolves <see cref="Type"/> names in skin layout JSONs without throwing when a skin references
+        /// a component type from another version, an uninstalled ruleset, or a removed/incompatible class.
+        /// Unresolvable types deserialise as <see langword="null"/> and are pruned cleanly while keeping all valid components.
+        /// </summary>
+        private sealed class TolerantTypeConverter : JsonConverter<Type?>
+        {
+            public override bool CanWrite => false;
+
+            public override void WriteJson(JsonWriter writer, Type? value, JsonSerializer serializer)
+                => throw new NotSupportedException();
+
+            public override Type? ReadJson(JsonReader reader, Type objectType, Type? existingValue, bool hasExistingValue, JsonSerializer serializer)
+            {
+                if (reader.TokenType == JsonToken.Null)
+                    return null;
+
+                if (reader.TokenType != JsonToken.String)
+                    return null;
+
+                string? typeName = reader.Value as string;
+                if (string.IsNullOrWhiteSpace(typeName))
+                    return null;
+
+                try
+                {
+                    return Type.GetType(typeName, throwOnError: false);
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+        }
+
         private SkinLayoutInfo? parseLayoutInfo(string jsonContent, GlobalSkinnableContainers target)
         {
             SkinLayoutInfo? layout = null;
@@ -266,7 +308,7 @@ namespace osu.Game.Skinning
             try
             {
                 // First attempt to deserialise using the new SkinLayoutInfo format
-                layout = JsonConvert.DeserializeObject<SkinLayoutInfo>(jsonContent);
+                layout = JsonConvert.DeserializeObject<SkinLayoutInfo>(jsonContent, tolerant_layout_json_settings);
             }
             catch (Exception ex)
             {
@@ -276,7 +318,7 @@ namespace osu.Game.Skinning
             // If deserialisation using SkinLayoutInfo fails, attempt to deserialise using the old naked list.
             if (layout == null)
             {
-                var deserializedContent = JsonConvert.DeserializeObject<IEnumerable<SerialisedDrawableInfo>>(jsonContent);
+                var deserializedContent = JsonConvert.DeserializeObject<IEnumerable<SerialisedDrawableInfo>>(jsonContent, tolerant_layout_json_settings);
                 if (deserializedContent == null)
                     return null;
 
@@ -286,35 +328,43 @@ namespace osu.Game.Skinning
                 Logger.Log($"Ferrying {deserializedContent.Count()} components in {target} to global section of new {nameof(SkinLayoutInfo)} format");
             }
 
+            // Prune unknown / incompatible component types before running migrations so valid components
+            // are preserved and migrations never see null Type entries.
+            foreach (var kvp in layout.DrawableInfo.ToArray())
+                layout.DrawableInfo[kvp.Key] = pruneInvalidDrawables(kvp.Value);
+
             for (int i = layout.Version + 1; i <= SkinLayoutInfo.LATEST_VERSION; i++)
                 applyMigration(layout, target, i);
 
             layout.Version = SkinLayoutInfo.LATEST_VERSION;
 
-            foreach (var kvp in layout.DrawableInfo.ToArray())
-            {
-                foreach (var di in kvp.Value)
-                {
-                    if (!isValidDrawable(di))
-                        layout.DrawableInfo[kvp.Key] = kvp.Value.Where(i => i.Type != di.Type).ToArray();
-                }
-            }
-
             return layout;
         }
 
-        private bool isValidDrawable(SerialisedDrawableInfo di)
+        private static SerialisedDrawableInfo[] pruneInvalidDrawables(IEnumerable<SerialisedDrawableInfo> drawables)
         {
-            if (!typeof(ISerialisableDrawable).IsAssignableFrom(di.Type))
-                return false;
+            var valid = new List<SerialisedDrawableInfo>();
 
-            foreach (var child in di.Children)
+            foreach (var di in drawables)
             {
-                if (!isValidDrawable(child))
-                    return false;
+                if (di?.Type == null || !typeof(ISerialisableDrawable).IsAssignableFrom(di.Type))
+                    continue;
+
+                if (di.Children.Count > 0)
+                {
+                    var validChildren = pruneInvalidDrawables(di.Children);
+
+                    if (validChildren.Length != di.Children.Count)
+                    {
+                        di.Children.Clear();
+                        di.Children.AddRange(validChildren);
+                    }
+                }
+
+                valid.Add(di);
             }
 
-            return true;
+            return valid.ToArray();
         }
 
         private void applyMigration(SkinLayoutInfo layout, GlobalSkinnableContainers target, int version)

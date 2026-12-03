@@ -212,7 +212,8 @@ namespace osu.Game.Configuration
             // Audio
             SetDefault(OsuSetting.VolumeInactive, 0.25, 0, 1, 0.01);
 
-            SetDefault(OsuSetting.HitsoundVolume, 0.6, 0, 1, 0.01);
+            // Torii: give hitsounds +3 dB separation above VolumeMusic (0.6) by default so hits cut cleanly through dense tracks.
+            SetDefault(OsuSetting.HitsoundVolume, 0.85, 0, 1, 0.01);
 
             SetDefault(OsuSetting.MenuVoice, true);
             SetDefault(OsuSetting.MenuMusic, true);
@@ -483,7 +484,7 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.PinnedSeasonalBackgroundIndex, 0);
 
             SetDefault(OsuSetting.DiscordRichPresence, DiscordRichPresenceMode.Full);
-            SetDefault(OsuSetting.ToriiLocalOverlayExport, false);
+            SetDefault(OsuSetting.ToriiLocalOverlayExport, true);
 
             SetDefault(OsuSetting.EditorDim, 0.25f, 0f, 1f, 0.25f);
             SetDefault(OsuSetting.EditorWaveformOpacity, 0.25f, 0f, 1f, 0.25f);

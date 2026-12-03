@@ -12,6 +12,7 @@ using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Sprites;
+using osu.Framework.Logging;
 using osu.Framework.Screens;
 using osu.Game.Database;
 using osu.Game.Graphics;
@@ -58,6 +59,38 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
         private int? lastDuelUser;
         private MatchmakingPool? lastDuelPool;
+        private Task? pendingJoinTask;
+
+        /// <summary>
+        /// Torii: active join task triggered by <see cref="onMatchmakingRoomReady"/>, so
+        /// <see cref="ScreenQueue"/> can wait for slow joins instead of bouncing back to Idle after 2s.
+        /// </summary>
+        public Task? PendingJoinTask => pendingJoinTask;
+
+        /// <summary>
+        /// Torii: optional provider registered by the persistent toolbar pill so leaving
+        /// <see cref="ScreenQueue"/> does not drop the toolbar's SignalR lobby subscription.
+        /// </summary>
+        public Func<int>? BackgroundLobbyPoolProvider { get; set; }
+
+        /// <summary>
+        /// Releases <see cref="ScreenQueue"/>'s lobby subscription while preserving the toolbar pill's
+        /// background subscription if registered.
+        /// </summary>
+        public void ReleaseLobbySubscription(int? currentPoolId = null)
+        {
+            int? backgroundPoolId = BackgroundLobbyPoolProvider?.Invoke();
+
+            if (backgroundPoolId != null)
+            {
+                if (currentPoolId != backgroundPoolId.Value)
+                    client.MatchmakingJoinLobbyWithParams(new MatchmakingJoinLobbyRequest { PoolId = backgroundPoolId.Value }).FireAndForget();
+
+                return;
+            }
+
+            client.MatchmakingLeaveLobby().FireAndForget();
+        }
 
         protected override void LoadComplete()
         {
@@ -219,7 +252,14 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
         {
             CurrentState.Value = ScreenQueue.MatchmakingScreenState.InRoom;
 
-            client.JoinRoom(new Room { RoomID = roomId }, password).FireAndForget();
+            pendingJoinTask = client.JoinRoom(new Room { RoomID = roomId }, password);
+            pendingJoinTask.FireAndForget(onError: ex => Schedule(() =>
+            {
+                Logger.Log($@"[RankedPlay] JoinRoom({roomId}) failed: {ex.Message}", LoggingTarget.Runtime, LogLevel.Important);
+
+                if (client.Room == null && CurrentState.Value == ScreenQueue.MatchmakingScreenState.InRoom)
+                    CurrentState.Value = ScreenQueue.MatchmakingScreenState.Idle;
+            }));
         });
 
         private void onMatchmakingDuelIssued(MatchmakingDuelIssuedParams duel)

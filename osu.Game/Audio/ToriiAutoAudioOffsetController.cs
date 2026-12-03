@@ -90,7 +90,7 @@ namespace osu.Game.Audio
             audioOffset = config.GetBindable<double>(OsuSetting.AudioOffset);
             savedManualOffset = config.GetBindable<double>(OsuSetting.ToriiSavedManualAudioOffset);
             outputLatency = (latencyOverride ?? audio!.OutputLatency).GetBoundCopy();
-            useExperimentalWasapi = (wasapiOverride ?? audio!.UseExperimentalWasapi).GetBoundCopy();
+            useExperimentalWasapi = (wasapiOverride ?? audio!.EffectiveUseExperimentalWasapi).GetBoundCopy();
         }
 
         protected override void LoadComplete()

@@ -22,6 +22,7 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Online.Matchmaking;
 using osu.Game.Online.Matchmaking.Requests;
 using osu.Game.Online.Multiplayer;
+using osu.Game.Screens.OnlinePlay.Matchmaking.Queue;
 using osuTK;
 using osuTK.Graphics;
 
@@ -64,6 +65,9 @@ namespace osu.Game.Overlays.Toolbar
 
         [Resolved]
         private MultiplayerClient? multiplayerClient { get; set; }
+
+        [Resolved(CanBeNull = true)]
+        private QueueController? queueController { get; set; }
 
         [Resolved]
         private OsuGame? game { get; set; }
@@ -256,6 +260,7 @@ namespace osu.Game.Overlays.Toolbar
                 return;
             }
 
+            Online.ToriiUxTelemetry.Record("toolbar.ranked_play");
             popover.QueueUserIds = lastQueueUserIds;
             popover.Show();
         }
@@ -263,6 +268,9 @@ namespace osu.Game.Overlays.Toolbar
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
+            if (queueController != null)
+                queueController.BackgroundLobbyPoolProvider = () => pool_id;
 
             // Precargado fuera del hilo de UI: armarlo en el primer click congelaria
             // el juego un instante justo cuando el jugador espera respuesta.
@@ -466,6 +474,9 @@ namespace osu.Game.Overlays.Toolbar
 
         protected override void Dispose(bool isDisposing)
         {
+            if (queueController != null)
+                queueController.BackgroundLobbyPoolProvider = null;
+
             if (multiplayerClient != null)
             {
                 multiplayerClient.MatchmakingLobbyStatusChanged -= onLobbyStatus;

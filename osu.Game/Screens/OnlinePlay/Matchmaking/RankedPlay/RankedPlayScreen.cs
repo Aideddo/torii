@@ -126,6 +126,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
         [Cached]
         private BackgroundMusicManager backgroundMusic;
 
+        [Cached]
+        private readonly RankedPlayBeatmapAvailabilityTracker beatmapAvailabilityTracker;
+
         public RankedPlayScreen(MultiplayerRoom room)
         {
             this.room = room;
@@ -137,7 +140,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
             {
                 matchInfo = new RankedPlayMatchInfo(),
                 backgroundMusic = new BackgroundMusicManager(),
-                new RankedPlayBeatmapAvailabilityTracker(),
+                beatmapAvailabilityTracker = new RankedPlayBeatmapAvailabilityTracker(),
                 new ScrollAdjustsVolume(),
                 content = new InverseScalingDrawSizePreservingFillContainer
                 {
@@ -310,6 +313,12 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
 
         private void onLoadRequested() => Scheduler.Add(() =>
         {
+            if (Beatmap.IsDefault)
+            {
+                Logger.Log("Aborting ranked play gameplay start - beatmap not downloaded.");
+                return;
+            }
+
             sampleStart?.Play();
             this.Push(new MultiplayerPlayerLoader(() => new ScreenGameplay(new Room(room), new PlaylistItem(client.Room!.CurrentPlaylistItem), room.Users.ToArray())));
         });
