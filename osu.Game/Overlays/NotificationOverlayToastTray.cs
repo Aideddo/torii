@@ -9,10 +9,8 @@ using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Extensions.IEnumerableExtensions;
 using osu.Framework.Graphics;
-using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Effects;
-using osu.Framework.Graphics.Shapes;
 using osu.Framework.Utils;
 using osu.Game.Overlays.Notifications;
 using osuTK;
@@ -59,8 +57,8 @@ namespace osu.Game.Overlays
                 // Torii: avoid BlurEffect on a height-animated BufferedContainer. Changing Height every frame
                 // via DampContinuously invalidates the cached framebuffer and forces a Sigma=20 Gaussian blur
                 // reallocation on every frame (stuttering when entering a map as toasts flush).
-                // A masked Container with an analytic Shadow EdgeEffect gives the same soft feathered backdrop
-                // in a single quad draw call with zero offscreen FBOs.
+                // A childless masked Container with a non-hollow Shadow EdgeEffect renders a single continuous
+                // feathered quad (no inner Box, avoiding a hard inner seam / halo) with zero offscreen FBOs.
                 toastContentBackground = new Container
                 {
                     Anchor = Anchor.TopRight,
@@ -71,20 +69,12 @@ namespace osu.Game.Overlays
                     Height = 0,
                     Alpha = 0,
                     Masking = true,
-                    CornerRadius = 24,
                     EdgeEffect = new EdgeEffectParameters
                     {
                         Type = EdgeEffectType.Shadow,
-                        Colour = colourProvider.Background6.Opacity(0.65f),
-                        Radius = 40,
+                        Colour = colourProvider.Background6.Opacity(0.6f),
+                        Radius = 60,
                         Hollow = false,
-                    },
-                    Child = new Box
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Colour = ColourInfo.GradientVertical(
-                            colourProvider.Background6.Opacity(0.7f),
-                            colourProvider.Background6.Opacity(0.5f)),
                     },
                 },
                 toastFlow = new FillFlowContainer<Notification>

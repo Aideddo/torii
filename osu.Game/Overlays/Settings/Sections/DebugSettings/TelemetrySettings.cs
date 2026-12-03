@@ -23,7 +23,7 @@ namespace osu.Game.Overlays.Settings.Sections.DebugSettings
                     Caption = @"Share anonymous usage telemetry",
                     HintText = @"Helps improve Torii menus and features by sending anonymous UI button counts and settings snapshots outside gameplay. No user IDs, beatmap names, or personal data are collected.",
                     Current = config.GetBindable<bool>(OsuSetting.ToriiShareAnonymousTelemetry),
-                    Keywords = new[] { @"telemetry", @"analytics", @"privacy", @"anonymous", @"usage" },
+                    Keywords = new[] { @"telemetry", @"telemetria", @"analytics", @"privacy", @"privacidad", @"anonymous", @"anonima", @"usage" },
                 }),
             };
         }
